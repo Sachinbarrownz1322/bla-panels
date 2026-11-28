@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { BarChart3, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { apiRequest } from '../../../lib/api';
+import BrandLoader from '../../../components/shared/BrandLoader';
 
 export default function StudentResultsPage() {
   const [results, setResults] = useState([]);
@@ -30,7 +31,9 @@ export default function StudentResultsPage() {
       )}
 
       {loading ? (
-        <div className="p-8 text-center text-xs text-slate-500">Loading your results...</div>
+        <div className="py-10 flex justify-center">
+          <BrandLoader size="md" label="Loading your results..." />
+        </div>
       ) : results.length === 0 ? (
         <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-2">
           <BarChart3 className="w-8 h-8 text-slate-300 mx-auto" />

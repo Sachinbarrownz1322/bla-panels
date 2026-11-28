@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Award, Clock, PlayCircle, CheckCircle2, AlertTriangle } from 'lucide-react';
 import { apiRequest } from '../../../lib/api';
+import BrandLoader from '../../../components/shared/BrandLoader';
 
 export default function StudentAssessmentsPage() {
   const [assessments, setAssessments] = useState([]);
@@ -33,7 +34,9 @@ export default function StudentAssessmentsPage() {
       )}
 
       {loading ? (
-        <div className="p-8 text-center text-xs text-slate-500">Loading your assessments...</div>
+        <div className="py-10 flex justify-center">
+          <BrandLoader size="md" label="Loading your assessments..." />
+        </div>
       ) : assessments.length === 0 ? (
         <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-2">
           <Award className="w-8 h-8 text-slate-300 mx-auto" />

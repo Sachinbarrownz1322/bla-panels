@@ -4,12 +4,25 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Upload, RefreshCw, Trash2, Search } from 'lucide-react';
 import { apiRequest } from '../../../../lib/api';
+import BrandLoader from '../../../../components/shared/BrandLoader';
 
 export default function CmsMediaLibraryPage() {
   const [items, setItems] = useState([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [sizePreset, setSizePreset] = useState('ANY');
+
+  const SIZE_PRESETS = {
+    ANY: null,
+    HERO: { w: 1920, h: 650, label: 'Hero Banner (1920 × 650 px)' },
+    BATCH: { w: 800, h: 500, label: 'Batch Card (800 × 500 px)' },
+    TECH: { w: 1376, h: 768, label: 'Tech Stack Card (1376 × 768 px)' },
+    PROGRAM: { w: 1280, h: 720, label: 'Program Card (1280 × 720 px)' },
+    PLACEMENT: { w: 800, h: 800, label: 'Placement Photo (800 × 800 px)' },
+    FACULTY: { w: 600, h: 600, label: 'Faculty Photo (600 × 600 px)' },
+    LOGO: { w: 250, h: 120, label: 'Company Logo (250 × 120 px)' },
+  };
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
 
@@ -29,9 +42,30 @@ export default function CmsMediaLibraryPage() {
     load('');
   }, []);
 
-  const readFileAndSend = (file, endpoint, method = 'POST') => {
+  const readFileAndSend = async (file, endpoint, method = 'POST') => {
     setError('');
     setMsg('');
+    const preset = SIZE_PRESETS[sizePreset];
+    if (preset && file.type.startsWith('image/')) {
+      const checkOk = await new Promise((resolve) => {
+        const img = new window.Image();
+        const objUrl = URL.createObjectURL(file);
+        img.onload = () => {
+          URL.revokeObjectURL(objUrl);
+          resolve({ ok: img.naturalWidth === preset.w && img.naturalHeight === preset.h, w: img.naturalWidth, h: img.naturalHeight });
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(objUrl);
+          resolve({ ok: false, w: 0, h: 0 });
+        };
+        img.src = objUrl;
+      });
+      if (!checkOk.ok) {
+        setError(`Upload blocked: Selected image is ${checkOk.w} × ${checkOk.h} px, but ${preset.label} requires exact ${preset.w} × ${preset.h} px.`);
+        return;
+      }
+    }
+
     setBusy(true);
     const reader = new FileReader();
     reader.onload = async () => {
@@ -81,7 +115,22 @@ export default function CmsMediaLibraryPage() {
           </div>
         </div>
 
-        <label className="cursor-pointer inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#2E3192] hover:bg-[#0071BC] text-white text-xs font-semibold">
+        <div className="flex flex-wrap items-center gap-2">
+          <select
+            value={sizePreset}
+            onChange={(e) => setSizePreset(e.target.value)}
+            className="px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700"
+          >
+            <option value="ANY">Any Image Size</option>
+            <option value="HERO">Hero Banner (1920 × 650)</option>
+            <option value="BATCH">Batch Card (800 × 500)</option>
+            <option value="TECH">Tech Stack (1376 × 768)</option>
+            <option value="PROGRAM">Program Card (1280 × 720)</option>
+            <option value="PLACEMENT">Placement Photo (800 × 800)</option>
+            <option value="FACULTY">Faculty Photo (600 × 600)</option>
+            <option value="LOGO">Company Logo (250 × 120)</option>
+          </select>
+          <label className="cursor-pointer inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#2E3192] hover:bg-[#0071BC] text-white text-xs font-semibold">
           <Upload className="w-4 h-4" />
           <span>{busy ? 'Uploading...' : 'Upload Media'}</span>
           <input
@@ -95,6 +144,7 @@ export default function CmsMediaLibraryPage() {
             }}
           />
         </label>
+        </div>
       </div>
 
       {error && <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">{error}</div>}
@@ -115,7 +165,9 @@ export default function CmsMediaLibraryPage() {
       </div>
 
       {loading ? (
-        <div className="p-8 text-center text-xs text-slate-500">Loading media library...</div>
+        <div className="py-10 flex justify-center">
+          <BrandLoader size="md" label="Loading media library..." />
+        </div>
       ) : items.length === 0 ? (
         <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-xs text-slate-500">
           No media assets uploaded yet.

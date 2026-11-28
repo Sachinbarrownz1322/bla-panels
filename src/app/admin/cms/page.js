@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
+import BrandLoader from '../../../components/shared/BrandLoader';
 import {
   Image as ImageIcon,
   Layers,
@@ -132,7 +133,9 @@ export default function WebsiteCmsHubPage() {
 
       {/* CMS Modules Grid */}
       {loading ? (
-        <div className="p-8 text-center text-xs text-slate-500">Loading CMS modules...</div>
+        <div className="py-10 flex justify-center">
+          <BrandLoader size="md" label="Loading CMS modules..." />
+        </div>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {modules.map((m) => {

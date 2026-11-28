@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ArrowLeft, Save, Image as ImageIcon } from 'lucide-react';
 import { apiRequest } from '../../../../lib/api';
 import MediaPickerModal from '../../../../components/cms/MediaPickerModal';
+import BrandLoader from '../../../../components/shared/BrandLoader';
 
 export default function CmsSiteSettingsPage() {
   const [form, setForm] = useState({
@@ -90,7 +91,9 @@ export default function CmsSiteSettingsPage() {
       {msg && <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs">{msg}</div>}
 
       {loading ? (
-        <div className="p-8 text-center text-xs text-slate-500">Loading settings...</div>
+        <div className="py-10 flex justify-center">
+          <BrandLoader size="md" label="Loading settings..." />
+        </div>
       ) : (
         <form onSubmit={handleSave} className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5 text-xs">
           <div className="flex flex-wrap items-center gap-4 pb-4 border-b border-slate-100">

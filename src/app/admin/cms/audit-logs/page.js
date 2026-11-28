@@ -4,6 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, History } from 'lucide-react';
 import { apiRequest } from '../../../../lib/api';
+import BrandLoader from '../../../../components/shared/BrandLoader';
 
 export default function CmsAuditLogsPage() {
   const [logs, setLogs] = useState([]);
@@ -32,7 +33,9 @@ export default function CmsAuditLogsPage() {
       {error && <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">{error}</div>}
 
       {loading ? (
-        <div className="p-8 text-center text-xs text-slate-500">Loading CMS audit logs...</div>
+        <div className="py-10 flex justify-center">
+          <BrandLoader size="md" label="Loading CMS audit logs..." />
+        </div>
       ) : logs.length === 0 ? (
         <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-2">
           <History className="w-8 h-8 text-slate-300 mx-auto" />

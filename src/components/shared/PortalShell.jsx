@@ -5,6 +5,9 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { LogOut, ShieldCheck, Menu, X, Bell, CheckCheck } from 'lucide-react';
 import { apiRequest, WEBSITE_BASE_URL } from '../../lib/api';
+import BrandLoader from './BrandLoader';
+import { motion, AnimatePresence } from 'framer-motion';
+import { pageTransition, modalTransition, fadeDown } from '../motion/variants';
 
 export default function PortalShell({
   title,
@@ -69,29 +72,20 @@ export default function PortalShell({
 
   if (checking) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-[#F4F7FC] via-white to-[#E0F2FE]">
-        <div className="text-center space-y-4">
-          <div className="relative w-24 h-24 mx-auto flex items-center justify-center">
-            <div className="absolute inset-0 rounded-full border-4 border-[#2E3192]/15 border-t-[#2E3192] animate-spin" />
-            <div className="absolute inset-2 rounded-full border-4 border-[#0071BC]/15 border-b-[#0071BC] animate-spin" style={{ animationDirection: 'reverse', animationDuration: '1.4s' }} />
-            <div className="w-14 h-14 rounded-full bg-white shadow-md flex items-center justify-center p-2">
-              <img src="/images/logo/logo.png" alt="BLA" className="w-full h-full object-contain animate-pulse" />
-            </div>
-          </div>
-          <div className="space-y-1">
-            <p className="text-sm font-extrabold text-[#2E3192] tracking-wide">Barrownz Learning Academy</p>
-            <p className="text-[11px] font-semibold text-[#0071BC] animate-pulse">Preparing your workspace...</p>
-          </div>
-        </div>
-      </div>
+      <BrandLoader
+        fullScreen
+        size="lg"
+        label="Barrownz Learning Academy"
+        sublabel="Preparing your workspace..."
+      />
     );
   }
 
   return (
-    <div className="min-h-screen flex bg-slate-50 text-slate-900">
+    <div className="h-screen overflow-hidden flex bg-slate-50 text-slate-900">
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 bg-gradient-to-b from-[#2E3192] via-[#26297d] to-[#1b1d5e] text-white flex flex-col shadow-xl transition-transform lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 left-0 z-40 w-64 h-screen bg-gradient-to-b from-[#2E3192] via-[#26297d] to-[#1b1d5e] text-white flex flex-col shrink-0 shadow-xl transition-transform lg:static lg:translate-x-0 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
@@ -157,7 +151,17 @@ export default function PortalShell({
             <button onClick={() => setSidebarOpen(true)} className="lg:hidden text-slate-700">
               <Menu className="w-5 h-5" />
             </button>
-            <h2 className="text-sm font-bold text-[#2E3192]">{title}</h2>
+            <h2 className="text-sm font-bold text-[#2E3192]">
+              Welcome{' '}
+              {user?.roleName === 'SUPER_ADMIN'
+                ? 'Super Admin'
+                : user?.roleName === 'ADMIN'
+                ? 'Admin'
+                : user?.roleName === 'TRAINER'
+                ? 'Trainer'
+                : 'Student'}
+              {user?.name ? `, ${user.name}` : ''}
+            </h2>
           </div>
           <div className="flex items-center gap-4">
             <div className="relative">
@@ -236,46 +240,76 @@ export default function PortalShell({
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto">{children}</main>
+        <main className="flex-1 overflow-y-auto">
+          <motion.div
+            key={pathname}
+            variants={pageTransition}
+            initial="initial"
+            animate="animate"
+          >
+            {children}
+          </motion.div>
+        </main>
       </div>
 
       {/* SweetAlert-style Logout Confirmation Modal */}
-      {logoutConfirmOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl max-w-sm w-full p-6 text-center space-y-4 shadow-2xl border border-slate-200">
-            <div className="w-14 h-14 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mx-auto border border-rose-100">
-              <LogOut className="w-7 h-7" />
-            </div>
-            <div>
-              <h3 className="text-lg font-bold text-[#2E3192]">Sign Out?</h3>
-              <p className="text-xs text-slate-500 mt-1">
-                Are you sure you want to sign out of your BLA Portal session?
-              </p>
-            </div>
-            <div className="flex items-center justify-center gap-3 pt-2">
-              <button
-                onClick={() => setLogoutConfirmOpen(false)}
-                className="flex-1 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 transition"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleLogout}
-                className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm transition"
-              >
-                Yes, Sign Out
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <AnimatePresence>
+        {logoutConfirmOpen && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"
+          >
+            <motion.div
+              variants={modalTransition}
+              initial="initial"
+              animate="animate"
+              exit="exit"
+              className="bg-white rounded-3xl max-w-sm w-full p-6 text-center space-y-4 shadow-2xl border border-slate-200"
+            >
+              <div className="w-14 h-14 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mx-auto border border-rose-100">
+                <LogOut className="w-7 h-7" />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-[#2E3192]">Sign Out?</h3>
+                <p className="text-xs text-slate-500 mt-1">
+                  Are you sure you want to sign out of your BLA Portal session?
+                </p>
+              </div>
+              <div className="flex items-center justify-center gap-3 pt-2">
+                <button
+                  onClick={() => setLogoutConfirmOpen(false)}
+                  className="flex-1 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 transition"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleLogout}
+                  className="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow-sm transition"
+                >
+                  Yes, Sign Out
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       {/* Toastify-style Floating Notification */}
-      {toastMsg && (
-        <div className="fixed top-5 right-5 z-[60] bg-emerald-600 text-white px-4 py-3 rounded-xl shadow-xl text-xs font-bold flex items-center gap-2">
-          <span>{toastMsg}</span>
-        </div>
-      )}
+      <AnimatePresence>
+        {toastMsg && (
+          <motion.div
+            variants={fadeDown}
+            initial="hidden"
+            animate="visible"
+            exit="hidden"
+            className="fixed top-5 right-5 z-[60] bg-emerald-600 text-white px-4 py-3 rounded-xl shadow-xl text-xs font-bold flex items-center gap-2"
+          >
+            <span>{toastMsg}</span>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

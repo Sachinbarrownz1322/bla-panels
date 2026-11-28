@@ -3,6 +3,7 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
+import BrandLoader from '../../../components/shared/BrandLoader';
 import {
   Clock,
   ShieldAlert,
@@ -182,12 +183,12 @@ export default function ExamRunnerPage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <div className="text-center space-y-2">
-          <div className="w-8 h-8 border-4 border-[#2E3192] border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-xs font-semibold text-slate-600">Initializing Proctored Exam Session...</p>
-        </div>
-      </div>
+      <BrandLoader
+        fullScreen
+        size="lg"
+        label="Barrownz Learning Academy"
+        sublabel="Initializing Proctored Exam Session..."
+      />
     );
   }
 

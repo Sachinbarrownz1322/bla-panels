@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
+import BrandLoader from '../../../../components/shared/BrandLoader';
 import {
   ArrowLeft,
   Plus,
@@ -198,6 +199,7 @@ export default function CmsModuleEditorPage() {
   const [items, setItems] = useState([]);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [orderBy, setOrderBy] = useState('ORDER_ASC');
   const [showTrash, setShowTrash] = useState(false);
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState('');
@@ -385,6 +387,17 @@ export default function CmsModuleEditorPage() {
           <option value="PUBLISHED">Published</option>
           <option value="DRAFT">Draft</option>
         </select>
+        <select
+          value={orderBy}
+          onChange={(e) => setOrderBy(e.target.value)}
+          className="bg-white border border-slate-200 rounded-xl px-3 py-2 font-semibold"
+        >
+          <option value="ORDER_ASC">Order: Display Order (Low → High)</option>
+          <option value="ORDER_DESC">Order: Display Order (High → Low)</option>
+          <option value="NEWEST">Order: Newest First</option>
+          <option value="OLDEST">Order: Oldest First</option>
+          <option value="TITLE_ASC">Order: Title (A → Z)</option>
+        </select>
         {me?.roleName === 'SUPER_ADMIN' && (
           <button
             onClick={() => setShowTrash((v) => !v)}
@@ -397,14 +410,25 @@ export default function CmsModuleEditorPage() {
 
       {/* Items List */}
       {loading ? (
-        <div className="p-8 text-center text-xs text-slate-500">Loading items...</div>
+        <div className="py-10 flex justify-center">
+          <BrandLoader size="md" label="Loading items..." />
+        </div>
       ) : items.length === 0 ? (
         <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-xs text-slate-500">
           No CMS items found in this module yet. Click "Add New Item" to create one.
         </div>
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          {items.map((item) => {
+          {[...items]
+            .sort((a, b) => {
+              if (orderBy === 'ORDER_ASC') return (a.displayOrder ?? 0) - (b.displayOrder ?? 0);
+              if (orderBy === 'ORDER_DESC') return (b.displayOrder ?? 0) - (a.displayOrder ?? 0);
+              if (orderBy === 'NEWEST') return new Date(b.createdAt) - new Date(a.createdAt);
+              if (orderBy === 'OLDEST') return new Date(a.createdAt) - new Date(b.createdAt);
+              if (orderBy === 'TITLE_ASC') return String(cfg.displayTitle(a) || '').localeCompare(String(cfg.displayTitle(b) || ''));
+              return 0;
+            })
+            .map((item) => {
             const img = resolvePreviewUrl(cfg.displayImage?.(item));
             return (
               <div key={item._id} className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm flex flex-col justify-between">

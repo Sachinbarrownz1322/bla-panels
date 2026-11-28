@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { BadgeCheck, ExternalLink, ShieldCheck } from 'lucide-react';
 import { apiRequest, WEBSITE_BASE_URL } from '../../../lib/api';
+import BrandLoader from '../../../components/shared/BrandLoader';
 
 export default function StudentCertificatesPage() {
   const [certificates, setCertificates] = useState([]);
@@ -32,7 +33,9 @@ export default function StudentCertificatesPage() {
       )}
 
       {loading ? (
-        <div className="p-8 text-center text-xs text-slate-500">Loading your certificates...</div>
+        <div className="py-10 flex justify-center">
+          <BrandLoader size="md" label="Loading your certificates..." />
+        </div>
       ) : certificates.length === 0 ? (
         <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-2">
           <BadgeCheck className="w-8 h-8 text-slate-300 mx-auto" />

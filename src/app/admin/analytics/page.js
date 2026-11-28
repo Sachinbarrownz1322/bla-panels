@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { LineChart, Send, CheckCircle2, Users, Award, BadgeCheck } from 'lucide-react';
 import { apiRequest } from '../../../lib/api';
+import BrandLoader from '../../../components/shared/BrandLoader';
 
 export default function AdminAnalyticsPage() {
   const [analytics, setAnalytics] = useState(null);
@@ -74,7 +75,9 @@ export default function AdminAnalyticsPage() {
       )}
 
       {loading ? (
-        <div className="p-8 text-center text-xs text-slate-500">Computing platform analytics...</div>
+        <div className="py-10 flex justify-center">
+          <BrandLoader size="md" label="Computing platform analytics..." />
+        </div>
       ) : (
         analytics && (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
