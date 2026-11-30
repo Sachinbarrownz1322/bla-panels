@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { LayoutDashboard, Layers, Users, ClipboardCheck, Award, BarChart3 } from 'lucide-react';
+import { LayoutDashboard, Layers, Users, ClipboardCheck, Award, BarChart3, Settings } from 'lucide-react';
 import PortalShell from '../../components/shared/PortalShell';
 
 const TRAINER_NAV = [
@@ -11,6 +11,7 @@ const TRAINER_NAV = [
   { label: 'Mark Attendance', href: '/trainer/attendance', icon: <ClipboardCheck className="w-4 h-4" /> },
   { label: 'Assessments', href: '/trainer/assessments', icon: <Award className="w-4 h-4" /> },
   { label: 'Results', href: '/trainer/results', icon: <BarChart3 className="w-4 h-4" /> },
+  { label: 'Account Settings', href: '/trainer/settings', icon: <Settings className="w-4 h-4" /> },
 ];
 
 export default function TrainerLayout({ children }) {

@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { BarChart3, CheckCircle2, AlertTriangle } from 'lucide-react';
+import React, { useCallback, useEffect, useState } from 'react';
+import { BarChart3, CheckCircle2, AlertTriangle, RefreshCw, AlertCircle } from 'lucide-react';
 import { apiRequest } from '../../../lib/api';
 import BrandLoader from '../../../components/shared/BrandLoader';
 
@@ -10,12 +10,22 @@ export default function TrainerResultsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    apiRequest('/certificates/results')
-      .then((res) => setResults(res.results || []))
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
+  const fetchResults = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await apiRequest('/certificates/results');
+      setResults(res.results || []);
+    } catch (err) {
+      setError(err.message || 'Failed to load results.');
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    fetchResults();
+  }, [fetchResults]);
 
   return (
     <div className="p-6 space-y-6">
@@ -27,8 +37,20 @@ export default function TrainerResultsPage() {
       </div>
 
       {error && (
-        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
-          {error}
+        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center justify-between gap-3">
+          <span className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            {error}
+          </span>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={fetchResults}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-xs font-bold transition-colors cursor-pointer shrink-0"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            Retry
+          </button>
         </div>
       )}
 

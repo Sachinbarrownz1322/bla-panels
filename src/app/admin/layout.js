@@ -14,6 +14,7 @@ import {
   BadgeCheck,
   LineChart,
   Globe,
+  Settings,
 } from 'lucide-react';
 import PortalShell from '../../components/shared/PortalShell';
 
@@ -30,6 +31,7 @@ const ADMIN_NAV = [
   { label: 'Certificates', href: '/admin/certificates', icon: <BadgeCheck className="w-4 h-4" /> },
   { label: 'Users & Trainers', href: '/admin/users', icon: <Users className="w-4 h-4" /> },
   { label: 'Audit Logs', href: '/admin/audit-logs', icon: <FileText className="w-4 h-4" /> },
+  { label: 'Account Settings', href: '/admin/settings', icon: <Settings className="w-4 h-4" /> },
 ];
 
 export default function AdminLayout({ children }) {

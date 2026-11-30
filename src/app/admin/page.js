@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   Users,
@@ -11,22 +11,34 @@ import {
   ArrowRight,
   ShieldCheck,
   Activity,
+  RefreshCw,
+  AlertCircle,
 } from 'lucide-react';
 import { apiRequest } from '../../lib/api';
 
 export default function AdminDashboardPage() {
   const [stats, setStats] = useState(null);
   const [audits, setAudits] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    apiRequest('/admin/dashboard/stats')
-      .then((res) => {
-        setStats(res.stats);
-        setAudits(res.recentAudits || []);
-      })
-      .catch((err) => setError(err.message));
+  const fetchStats = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await apiRequest('/admin/dashboard/stats');
+      setStats(res.stats);
+      setAudits(res.recentAudits || []);
+    } catch (err) {
+      setError(err.message || 'Failed to load dashboard stats.');
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    fetchStats();
+  }, [fetchStats]);
 
   const cards = [
     {
@@ -94,7 +106,21 @@ export default function AdminDashboardPage() {
       </div>
 
       {error && (
-        <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs">{error}</div>
+        <div className="p-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center justify-between gap-3">
+          <span className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            {error}
+          </span>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={fetchStats}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white text-xs font-bold transition-colors cursor-pointer shrink-0"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            Retry
+          </button>
+        </div>
       )}
 
       {/* KPI Cards */}

@@ -6,13 +6,16 @@ import { apiRequest } from '../../../lib/api';
 export default function StudentSettingsPage() {
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (submitting) return;
     setMsg('');
     setError('');
+    setSubmitting(true);
     try {
       const res = await apiRequest('/auth/change-password', {
         method: 'POST',
@@ -23,6 +26,8 @@ export default function StudentSettingsPage() {
       setNewPassword('');
     } catch (err) {
       setError(err.message);
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -40,8 +45,12 @@ export default function StudentSettingsPage() {
           <label className="block font-bold mb-1">New Password (min 8 characters)</label>
           <input type="password" required minLength={8} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className="w-full px-3 py-2.5 rounded-lg border border-slate-200" />
         </div>
-        <button type="submit" className="w-full bg-[#0071BC] text-white font-bold py-2.5 rounded-lg hover:bg-[#005a96]">
-          Update Password
+        <button
+          type="submit"
+          disabled={submitting}
+          className="w-full bg-[#0071BC] text-white font-bold py-2.5 rounded-lg hover:bg-[#005a96] disabled:opacity-60 cursor-pointer"
+        >
+          {submitting ? 'Updating...' : 'Update Password'}
         </button>
       </form>
     </div>

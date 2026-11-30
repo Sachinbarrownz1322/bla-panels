@@ -27,6 +27,10 @@ export default function AdminOTRPage() {
   const [collegeFilter, setCollegeFilter] = useState('ALL');
   const [search, setSearch] = useState('');
   const [viewing, setViewing] = useState(null);
+  const [feeHistory, setFeeHistory] = useState([]);
+  const [feeStudent, setFeeStudent] = useState(null);
+  const [mobileConfirm, setMobileConfirm] = useState(null); // { profile, nextVerified }
+  const [mobileRemarks, setMobileRemarks] = useState('');
   const [editing, setEditing] = useState(null);
   const [editForm, setEditForm] = useState({
     fullName: '',
@@ -184,7 +188,18 @@ export default function AdminOTRPage() {
         </div>
       </div>
 
-      {error && <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs">{error}</div>}
+      {error && (
+        <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-xs flex items-center justify-between gap-3">
+          <span>{error}</span>
+          <button
+            type="button"
+            onClick={loadProfiles}
+            className="px-3 py-1 rounded-md bg-red-600 hover:bg-red-700 text-white font-bold cursor-pointer shrink-0"
+          >
+            Retry
+          </button>
+        </div>
+      )}
       {msg && <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs">{msg}</div>}
 
       {/* Filter & Search Bar */}
@@ -303,7 +318,19 @@ export default function AdminOTRPage() {
                   <td className="p-3.5">
                     <div className="flex flex-wrap gap-1.5">
                       <button
-                        onClick={() => setViewing(p)}
+                        onClick={() => {
+                          setViewing(p);
+                          setFeeHistory([]);
+                          setFeeStudent(null);
+                          if (p.user) {
+                            apiRequest(`/fees/student/${p.user}`)
+                              .then((res) => {
+                                setFeeStudent(res.student || null);
+                                setFeeHistory(res.history || []);
+                              })
+                              .catch(() => {});
+                          }
+                        }}
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-slate-100 text-slate-700 font-semibold hover:bg-slate-200"
                       >
                         <Eye className="w-3 h-3" /> View
@@ -339,6 +366,19 @@ export default function AdminOTRPage() {
                           Reject
                         </button>
                       )}
+                      <button
+                        onClick={() => {
+                          setMobileConfirm({ profile: p, nextVerified: !p.mobileVerified });
+                          setMobileRemarks('');
+                        }}
+                        className={`px-2.5 py-1 rounded font-semibold ${
+                          p.mobileVerified
+                            ? 'bg-amber-50 text-amber-700 hover:bg-amber-100'
+                            : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                        }`}
+                      >
+                        {p.mobileVerified ? 'Set Mobile Pending' : 'Verify Mobile'}
+                      </button>
                     </div>
                   </td>
                 </tr>
@@ -376,6 +416,99 @@ export default function AdminOTRPage() {
                 <strong>Rejection Reason:</strong> {viewing.rejectionReason}
               </div>
             )}
+
+            {/* Student Registration Fee & Payment Ledger History */}
+            <div className="pt-3 border-t border-slate-100 space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-bold text-[#2E3192]">Fee &amp; Registration Ledger</span>
+                <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${feeStudent?.registrationFeePaid ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
+                  {feeStudent?.registrationFeePaid ? 'Reg. Fee Paid (One-Time)' : 'Reg. Fee Unpaid'}
+                </span>
+              </div>
+              {feeHistory.length === 0 ? (
+                <p className="text-[11px] text-slate-400">No payment ledger entries recorded yet.</p>
+              ) : (
+                <div className="max-h-40 overflow-y-auto border border-slate-200 rounded-xl divide-y divide-slate-100 text-[11px]">
+                  {feeHistory.map((h) => (
+                    <div key={h._id} className="p-2.5 flex items-center justify-between gap-2">
+                      <div>
+                        <p className="font-bold text-slate-800">{h.courseTitle} · {h.paymentMode}</p>
+                        <p className="text-slate-500">
+                          Course: ₹{h.courseFee} | Reg: ₹{h.registrationFee} | Prev Reg: ₹{h.previouslyPaidRegistrationFee} | Tx: {h.transactionRef}
+                        </p>
+                        {h.refundDecision?.decision && (
+                          <p className="text-rose-600 font-semibold">
+                            Refund Decision: {h.refundDecision.decision} ({h.refundDecision.reason})
+                          </p>
+                        )}
+                      </div>
+                      <span className={`px-2 py-0.5 rounded font-bold ${h.status === 'PAID' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>
+                        {h.status} (₹{h.amountPaid})
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Mobile Verification Confirmation Modal */}
+      {mobileConfirm && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-bold text-[#2E3192]">
+                Confirm Mobile Status Change
+              </h2>
+              <button onClick={() => setMobileConfirm(null)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-600">
+              Student: <strong>{mobileConfirm.profile.fullName}</strong> ({mobileConfirm.profile.phone})
+              <br />
+              Change mobile verification status to{' '}
+              <strong>{mobileConfirm.nextVerified ? 'VERIFIED' : 'PENDING'}</strong>?
+            </p>
+            <div className="text-xs">
+              <label className="block font-semibold mb-1">Remarks (Optional)</label>
+              <input
+                value={mobileRemarks}
+                onChange={(e) => setMobileRemarks(e.target.value)}
+                placeholder="e.g. Verified via call"
+                className="w-full border border-slate-200 rounded-lg px-3 py-2"
+              />
+            </div>
+            <div className="flex justify-end gap-2 text-xs pt-2">
+              <button type="button" onClick={() => setMobileConfirm(null)} className="px-4 py-2 rounded-lg border border-slate-200 font-semibold">
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    const res = await apiRequest(`/admin/otr-profiles/${mobileConfirm.profile._id}/mobile-verify`, {
+                      method: 'PATCH',
+                      body: JSON.stringify({
+                        mobileVerified: mobileConfirm.nextVerified,
+                        remarks: mobileRemarks,
+                      }),
+                    });
+                    setMsg(res.message);
+                    setMobileConfirm(null);
+                    loadProfiles();
+                  } catch (err) {
+                    setError(err.message);
+                    setMobileConfirm(null);
+                  }
+                }}
+                className="px-4 py-2 rounded-lg bg-[#2E3192] hover:bg-[#0071BC] text-white font-bold"
+              >
+                Confirm
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -1,19 +1,31 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Layers, Users, Award, ClipboardCheck, BarChart3, ArrowRight } from 'lucide-react';
+import { Layers, Users, Award, ClipboardCheck, BarChart3, ArrowRight, RefreshCw, AlertCircle } from 'lucide-react';
 import { apiRequest } from '../../lib/api';
 
 export default function TrainerDashboardPage() {
   const [data, setData] = useState(null);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    apiRequest('/trainer/dashboard')
-      .then((res) => setData(res))
-      .catch((err) => setError(err.message));
+  const fetchDashboard = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await apiRequest('/trainer/dashboard');
+      setData(res);
+    } catch (err) {
+      setError(err.message || 'Failed to load dashboard.');
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    fetchDashboard();
+  }, [fetchDashboard]);
 
   const stats = data?.stats;
   const batches = data?.batches || [];
@@ -35,7 +47,23 @@ export default function TrainerDashboardPage() {
         </Link>
       </div>
 
-      {error && <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs">{error}</div>}
+      {error && (
+        <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center justify-between gap-3">
+          <span className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            {error}
+          </span>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={fetchDashboard}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-60 text-white text-xs font-bold transition-colors cursor-pointer shrink-0"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            Retry
+          </button>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
         <div className="bg-indigo-100/80 backdrop-blur-sm p-5 rounded-2xl shadow-[0_4px_18px_rgba(46,49,146,0.08)] flex items-start justify-between">

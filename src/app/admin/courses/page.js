@@ -45,6 +45,7 @@ export default function AdminCoursesPage() {
     feeType: 'ONE_TIME',
     discountPercent: 0,
     discountDueDate: '',
+    imageUrl: '',
   });
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
@@ -164,14 +165,28 @@ export default function AdminCoursesPage() {
       <form onSubmit={handleCreate} className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4 text-xs">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
-            <label className="block font-semibold text-slate-700 mb-1">Course Code *</label>
+            <label className="block font-semibold text-slate-700 mb-1">Card Image (Browse from Device)</label>
             <input
-              required
-              placeholder="e.g. BLA-MERN"
-              value={form.code}
-              onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })}
-              className="w-full px-3 py-2.5 rounded-lg border border-slate-200 font-mono"
+              type="file"
+              accept="image/*"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = () => {
+                  setForm((prev) => ({ ...prev, imageUrl: String(reader.result || '') }));
+                };
+                reader.readAsDataURL(file);
+              }}
+              className="w-full text-xs text-slate-600 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-50 file:text-[#2E3192] hover:file:bg-indigo-100"
             />
+            {form.imageUrl && (
+              <img
+                src={form.imageUrl}
+                alt="Course card preview"
+                className="mt-2 h-14 w-24 object-cover rounded-lg border border-slate-200"
+              />
+            )}
           </div>
           <div>
             <label className="block font-semibold text-slate-700 mb-1">Course Title *</label>

@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Award, Clock, PlayCircle, CheckCircle2, AlertTriangle } from 'lucide-react';
+import { Award, Clock, PlayCircle, CheckCircle2, AlertTriangle, RefreshCw } from 'lucide-react';
 import { apiRequest } from '../../../lib/api';
 import BrandLoader from '../../../components/shared/BrandLoader';
 
@@ -11,12 +11,22 @@ export default function StudentAssessmentsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    apiRequest('/assessments')
-      .then((res) => setAssessments(res.assessments || []))
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
+  const fetchAssessments = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const res = await apiRequest('/assessments');
+      setAssessments(res.assessments || []);
+    } catch (err) {
+      setError(err.message || 'Failed to load assessments.');
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    fetchAssessments();
+  }, [fetchAssessments]);
 
   return (
     <div className="p-6 space-y-6">
@@ -28,8 +38,17 @@ export default function StudentAssessmentsPage() {
       </div>
 
       {error && (
-        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
-          {error}
+        <div className="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium flex items-center justify-between gap-3">
+          <span>{error}</span>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={fetchAssessments}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-60 text-white text-xs font-bold transition-colors cursor-pointer shrink-0"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+            Retry
+          </button>
         </div>
       )}
 

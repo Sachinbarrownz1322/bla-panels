@@ -1,12 +1,14 @@
 'use client';
 
 import React from 'react';
-import { LayoutDashboard, User, Layers, FileText, Settings, ClipboardCheck, Award, BarChart3, BadgeCheck } from 'lucide-react';
+import { LayoutDashboard, User, Layers, FileText, Settings, ClipboardCheck, Award, BarChart3, BadgeCheck, CreditCard, BookOpen } from 'lucide-react';
 import PortalShell from '../../components/shared/PortalShell';
 
 const STUDENT_NAV = [
   { label: 'Dashboard', href: '/student', icon: <LayoutDashboard className="w-4 h-4" /> },
   { label: 'OTR & Profile', href: '/student/profile', icon: <User className="w-4 h-4" /> },
+  { label: 'Courses', href: '/student/courses', icon: <BookOpen className="w-4 h-4" /> },
+  { label: 'Fees & Payments', href: '/student/fees', icon: <CreditCard className="w-4 h-4" /> },
   { label: 'Batches & Timetable', href: '/student/batches', icon: <Layers className="w-4 h-4" /> },
   { label: 'Attendance', href: '/student/attendance', icon: <ClipboardCheck className="w-4 h-4" /> },
   { label: 'Assessments', href: '/student/assessments', icon: <Award className="w-4 h-4" /> },
