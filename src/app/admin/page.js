@@ -8,6 +8,8 @@ import {
   Layers,
   Award,
   Globe,
+  MessageSquare,
+  Star,
   ArrowRight,
   ShieldCheck,
   Activity,
@@ -77,9 +79,19 @@ export default function AdminDashboardPage() {
 
   const shortcuts = [
     { label: 'Website CMS', href: '/admin/cms', desc: 'Edit Hero, Gallery, MOUs & Settings', icon: <Globe className="w-4 h-4" /> },
+    {
+      label: `Inquiries & Leads${stats?.newInquiries ? ` (${stats.newInquiries} New)` : ''}`,
+      href: '/admin/inquiries',
+      desc: `${stats?.totalInquiries ?? 0} total contact & callback leads`,
+      icon: <MessageSquare className="w-4 h-4" />,
+    },
+    {
+      label: `Reviews & Ratings${stats?.pendingReviews ? ` (${stats.pendingReviews} Pending)` : ''}`,
+      href: '/admin/reviews',
+      desc: 'Approve student reviews & campus map ratings',
+      icon: <Star className="w-4 h-4" />,
+    },
     { label: 'OTR Verification', href: '/admin/otr', desc: 'Review & verify student registrations', icon: <UserCheck className="w-4 h-4" /> },
-    { label: 'Batches & Enroll', href: '/admin/batches', desc: 'Assign trainers & enroll students', icon: <Layers className="w-4 h-4" /> },
-    { label: 'Users & Trainers', href: '/admin/users', desc: 'Manage trainers & student accounts', icon: <Users className="w-4 h-4" /> },
   ];
 
   return (

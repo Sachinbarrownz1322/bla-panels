@@ -14,6 +14,8 @@ import {
   BadgeCheck,
   LineChart,
   Globe,
+  MessageSquare,
+  Star,
   Settings,
 } from 'lucide-react';
 import PortalShell from '../../components/shared/PortalShell';
@@ -22,6 +24,8 @@ const ADMIN_NAV = [
   { label: 'Dashboard', href: '/admin', icon: <LayoutDashboard className="w-4 h-4" /> },
   { label: 'Analytics & Alerts', href: '/admin/analytics', icon: <LineChart className="w-4 h-4" /> },
   { label: 'Website CMS', href: '/admin/cms', icon: <Globe className="w-4 h-4" /> },
+  { label: 'Inquiries & Leads', href: '/admin/inquiries', icon: <MessageSquare className="w-4 h-4" /> },
+  { label: 'Reviews & Ratings', href: '/admin/reviews', icon: <Star className="w-4 h-4" /> },
   { label: 'OTR Verification', href: '/admin/otr', icon: <UserCheck className="w-4 h-4" /> },
   { label: 'Courses', href: '/admin/courses', icon: <BookOpen className="w-4 h-4" /> },
   { label: 'Batches & Enroll', href: '/admin/batches', icon: <Layers className="w-4 h-4" /> },

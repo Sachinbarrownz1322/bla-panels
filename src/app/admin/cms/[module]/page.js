@@ -19,9 +19,12 @@ import {
 import { apiRequest, WEBSITE_BASE_URL } from '../../../../lib/api';
 import MediaPickerModal from '../../../../components/cms/MediaPickerModal';
 
+const BACKEND_ORIGIN = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api').replace(/\/api\/?$/, '');
+
 function resolvePreviewUrl(url) {
   if (!url) return '';
   if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:')) return url;
+  if (url.startsWith('/uploads/') || url.startsWith('/api/')) return `${BACKEND_ORIGIN}${url}`;
   return `${WEBSITE_BASE_URL}${url.startsWith('/') ? url : `/${url}`}`;
 }
 

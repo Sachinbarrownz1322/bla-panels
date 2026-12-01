@@ -178,7 +178,15 @@ export default function CmsMediaLibraryPage() {
             <div key={item._id} className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm flex flex-col">
               <div className="aspect-video bg-slate-100 relative">
                 {item.mimeType.startsWith('image/') ? (
-                  <img src={item.url} alt={item.altText || item.originalName} className="w-full h-full object-cover" />
+                  <img
+                    src={
+                      item.url && (item.url.startsWith('/uploads/') || item.url.startsWith('/api/'))
+                        ? `${(process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api').replace(/\/api\/?$/, '')}${item.url}`
+                        : item.url
+                    }
+                    alt={item.altText || item.originalName}
+                    className="w-full h-full object-cover"
+                  />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center text-xs font-bold text-slate-600">PDF Document</div>
                 )}
