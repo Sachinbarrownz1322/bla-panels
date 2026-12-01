@@ -1,14 +1,16 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { BadgeCheck, ExternalLink, ShieldCheck } from 'lucide-react';
+import { BadgeCheck, ExternalLink, ShieldCheck, Printer, Eye, X } from 'lucide-react';
 import { apiRequest, WEBSITE_BASE_URL } from '../../../lib/api';
 import BrandLoader from '../../../components/shared/BrandLoader';
+import CertificateTemplate from '../../../components/certificates/CertificateTemplate';
 
 export default function StudentCertificatesPage() {
   const [certificates, setCertificates] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [previewCert, setPreviewCert] = useState(null);
 
   useEffect(() => {
     apiRequest('/certificates')
@@ -19,35 +21,63 @@ export default function StudentCertificatesPage() {
 
   return (
     <div className="p-6 space-y-6">
-      <div>
+      <style jsx global>{`
+        @media print {
+          @page {
+            size: A4 landscape;
+            margin: 0;
+          }
+          body * {
+            visibility: hidden;
+          }
+          #bla-student-cert-print,
+          #bla-student-cert-print * {
+            visibility: visible;
+          }
+          #bla-student-cert-print {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: white;
+          }
+        }
+      `}</style>
+
+      <div className="print:hidden">
         <h1 className="text-xl font-bold text-[#2E3192]">My Official Certificates</h1>
         <p className="text-xs text-slate-500">
-          Verified credentials issued by Barrownz Learning Academy. Share the verification link with employers.
+          Verified credentials issued by Barrownz Learning Academy. Download PDF or share the verification link.
         </p>
       </div>
 
       {error && (
-        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium">
+        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium print:hidden">
           {error}
         </div>
       )}
 
       {loading ? (
-        <div className="py-10 flex justify-center">
+        <div className="py-10 flex justify-center print:hidden">
           <BrandLoader size="md" label="Loading your certificates..." />
         </div>
       ) : certificates.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-2">
+        <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-2 print:hidden">
           <BadgeCheck className="w-8 h-8 text-slate-300 mx-auto" />
           <p className="text-sm font-semibold text-slate-700">No certificates issued yet</p>
-          <p className="text-xs text-slate-500">Completed courses and passed assessments will unlock certificates here.</p>
+          <p className="text-xs text-slate-500">
+            Completed courses and passed assessments will unlock certificates here.
+          </p>
         </div>
       ) : (
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4 md:grid-cols-2 print:hidden">
           {certificates.map((c) => (
             <div
               key={c._id}
-              className="bg-white rounded-2xl border-2 border-[#2E3192]/20 p-6 shadow-sm space-y-4 relative overflow-hidden"
+              className="bg-white rounded-2xl border-2 border-[#2E3192]/20 p-6 shadow-sm space-y-4"
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-2.5">
@@ -76,11 +106,24 @@ export default function StudentCertificatesPage() {
                   Awarded to <strong>{c.studentName}</strong> • Grade: <strong>{c.gradeOrScore}</strong>
                 </p>
                 <p className="text-[11px] text-slate-400 mt-1">
-                  Issued on {new Date(c.issueDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}
+                  Issued on{' '}
+                  {new Date(c.issueDate).toLocaleDateString('en-IN', {
+                    day: '2-digit',
+                    month: 'short',
+                    year: 'numeric',
+                  })}
                 </p>
               </div>
 
-              <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
+              <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPreviewCert(c)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0071BC] hover:bg-[#005a96] text-white text-xs font-semibold transition cursor-pointer"
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                  Preview / Download PDF
+                </button>
                 <a
                   href={`${WEBSITE_BASE_URL}/Home/VerifyCertificate?id=${encodeURIComponent(c.certificateId)}`}
                   target="_blank"
@@ -88,11 +131,53 @@ export default function StudentCertificatesPage() {
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#2E3192] hover:bg-[#0071BC] text-white text-xs font-semibold transition"
                 >
                   <ExternalLink className="w-3.5 h-3.5" />
-                  <span>Open Public Verification</span>
+                  Verify
                 </a>
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {previewCert && (
+        <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-5xl w-full p-5 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between print:hidden">
+              <h3 className="text-sm font-bold text-[#2E3192]">
+                My Certificate — {previewCert.certificateId}
+              </h3>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2E3192] text-white text-xs font-bold cursor-pointer"
+                >
+                  <Printer className="w-4 h-4" />
+                  Download PDF / Print
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewCert(null)}
+                  className="p-2 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+            </div>
+            <div id="bla-student-cert-print">
+              <CertificateTemplate
+                theme={previewCert.themeConfig || {}}
+                data={{
+                  ...(previewCert.templateConfig || {}),
+                  certificateId: previewCert.certificateId,
+                  studentName: previewCert.studentName,
+                  courseName: previewCert.course?.title || 'Training Program',
+                  issueDate: new Date(previewCert.issueDate).toLocaleDateString('en-IN'),
+                  verificationUrl: previewCert.verificationUrl,
+                }}
+              />
+            </div>
+          </div>
         </div>
       )}
     </div>

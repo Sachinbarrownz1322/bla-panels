@@ -385,7 +385,8 @@ export default function AdminBatchesPage() {
             (st.name || '').toLowerCase().includes(q) ||
             (st.phone || '').toLowerCase().includes(q) ||
             (st.email || '').toLowerCase().includes(q) ||
-            (st.otrProfile?.otrNumber || '').toLowerCase().includes(q)
+            (st.otrProfile?.otrNumber || '').toLowerCase().includes(q) ||
+            (st.otrProfile?.trainingTrack || '').toLowerCase().includes(q)
           );
         });
         const toggleId = (id) => {
@@ -457,9 +458,16 @@ export default function AdminBatchesPage() {
                           <p className="text-[11px] text-slate-500">{st.phone} · {st.email}</p>
                         </div>
                       </div>
-                      <span className="font-mono text-[11px] font-bold text-[#2E3192]">
-                        {st.otrProfile?.otrNumber || 'No OTR'}
-                      </span>
+                      <div className="flex items-center gap-2 shrink-0">
+                        {st.otrProfile?.trainingTrack && (
+                          <span className="px-2 py-0.5 rounded bg-sky-50 text-[#0071BC] border border-sky-200 text-[10px] font-bold">
+                            {st.otrProfile.trainingTrack}
+                          </span>
+                        )}
+                        <span className="font-mono text-[11px] font-bold text-[#2E3192]">
+                          {st.otrProfile?.otrNumber || 'No OTR'}
+                        </span>
+                      </div>
                     </label>
                   ))
                 )}

@@ -190,20 +190,42 @@ export default function AdminCoursesPage() {
           </div>
           <div>
             <label className="block font-semibold text-slate-700 mb-1">Course Title *</label>
-            <input
-              required
-              placeholder="e.g. MERN Full Stack Development"
-              value={form.title}
+            <select
+              value={courses.some((c) => c.title === form.title) ? form.title : '__CUSTOM__'}
               onChange={(e) => {
-                const title = e.target.value;
+                const val = e.target.value;
+                const title = val === '__CUSTOM__' ? '' : val;
                 setForm((prev) => ({
                   ...prev,
                   title,
                   slug: slugEdited ? prev.slug : toSlug(title),
                 }));
               }}
-              className="w-full px-3 py-2.5 rounded-lg border border-slate-200"
-            />
+              className="w-full px-3 py-2.5 rounded-lg border border-slate-200 bg-white mb-2"
+            >
+              <option value="__CUSTOM__">+ Add Custom Course Title</option>
+              {courses.map((c) => (
+                <option key={c._id} value={c.title}>
+                  {c.title}
+                </option>
+              ))}
+            </select>
+            {!courses.some((c) => c.title === form.title) && (
+              <input
+                required
+                placeholder="Enter custom course title..."
+                value={form.title}
+                onChange={(e) => {
+                  const title = e.target.value;
+                  setForm((prev) => ({
+                    ...prev,
+                    title,
+                    slug: slugEdited ? prev.slug : toSlug(title),
+                  }));
+                }}
+                className="w-full px-3 py-2.5 rounded-lg border border-slate-200"
+              />
+            )}
           </div>
           <div>
             <label className="block font-semibold text-slate-700 mb-1">URL Slug (Auto-suggested) *</label>

@@ -31,7 +31,7 @@ export default function PortalShell({
         setNotifications(res.notifications || []);
         setUnreadCount(res.unreadCount || 0);
       })
-      .catch(() => {});
+      .catch(() => { });
   };
 
   useEffect(() => {
@@ -85,9 +85,8 @@ export default function PortalShell({
     <div className="h-screen overflow-hidden flex bg-slate-50 text-slate-900">
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 w-64 h-screen bg-gradient-to-b from-[#2E3192] via-[#26297d] to-[#1b1d5e] text-white flex flex-col shrink-0 shadow-xl transition-transform lg:static lg:translate-x-0 ${
-          sidebarOpen ? 'translate-x-0' : '-translate-x-full'
-        }`}
+        className={`fixed inset-y-0 left-0 z-40 w-64 h-screen bg-gradient-to-b from-[#2E3192] via-[#26297d] to-[#1b1d5e] text-white flex flex-col shrink-0 shadow-xl transition-transform lg:static lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'
+          }`}
       >
         <div className="p-4 border-b border-white/10 flex items-center justify-between gap-2">
           <div className="flex-1 min-w-0">
@@ -113,11 +112,10 @@ export default function PortalShell({
                 key={item.href}
                 href={item.href}
                 onClick={() => setSidebarOpen(false)}
-                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${
-                  active
-                    ? 'bg-[#0071BC] text-white shadow-sm'
-                    : 'text-slate-200 hover:bg-white/10'
-                }`}
+                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${active
+                  ? 'bg-[#0071BC] text-white shadow-sm'
+                  : 'text-slate-200 hover:bg-white/10'
+                  }`}
               >
                 {item.icon}
                 <span>{item.label}</span>
@@ -128,11 +126,11 @@ export default function PortalShell({
 
         <div className="p-4 border-t border-white/10 space-y-3">
           <div className="text-xs">
-            <p className="font-bold truncate">{user?.name}</p>
-            <p className="text-sky-200 text-[11px] truncate">{user?.email}</p>
-            <span className="inline-block mt-1 px-2 py-0.5 rounded bg-white/15 text-[10px] font-bold">
+            {/* <p className="font-bold truncate">{user?.name}</p>
+            <p className="text-sky-200 text-[11px] truncate">{user?.email}</p> */}
+            {/* <span className="inline-block mt-1 px-2 py-0.5 rounded bg-white/15 text-[10px] font-bold">
               {user?.roleName}
-            </span>
+            </span> */}
           </div>
           <button
             onClick={() => setLogoutConfirmOpen(true)}
@@ -156,10 +154,10 @@ export default function PortalShell({
               {user?.roleName === 'SUPER_ADMIN'
                 ? 'Super Admin'
                 : user?.roleName === 'ADMIN'
-                ? 'Admin'
-                : user?.roleName === 'TRAINER'
-                ? 'Trainer'
-                : 'Student'}
+                  ? 'Admin'
+                  : user?.roleName === 'TRAINER'
+                    ? 'Trainer'
+                    : 'Student'}
               {user?.name ? `, ${user.name}` : ''}
             </h2>
           </div>
@@ -211,9 +209,8 @@ export default function PortalShell({
                               loadNotifications();
                             }
                           }}
-                          className={`w-full text-left px-4 py-3 text-xs hover:bg-slate-50 transition ${
-                            n.isRead ? 'opacity-65' : 'bg-sky-50/40'
-                          }`}
+                          className={`w-full text-left px-4 py-3 text-xs hover:bg-slate-50 transition ${n.isRead ? 'opacity-65' : 'bg-sky-50/40'
+                            }`}
                         >
                           <div className="flex items-center justify-between gap-2">
                             <span className="font-bold text-slate-900">{n.title}</span>
