@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Award, Download, RotateCcw, Search, RefreshCw } from 'lucide-react';
+import { Award, Download, RotateCcw, Search, RefreshCw, Eye, Pencil, Trash2 } from 'lucide-react';
 import { apiRequest } from '../../../lib/api';
 import CertificateTemplate, {
   CERTIFICATE_THEME_PRESETS,
@@ -48,6 +48,13 @@ export default function HRCertificatesPage() {
   const [duplicateModalMsg, setDuplicateModalMsg] = useState('');
   const [emailHistoryModal, setEmailHistoryModal] = useState(null);
   const [issuedSuccessModal, setIssuedSuccessModal] = useState(null);
+  const [userRole, setUserRole] = useState('HR');
+  const [showDeleted, setShowDeleted] = useState(false);
+  const [viewCert, setViewCert] = useState(null);
+  const [editCert, setEditCert] = useState(null);
+  const [editForm, setEditForm] = useState({});
+  const [editSaving, setEditSaving] = useState(false);
+  const [deleteConfirmCert, setDeleteConfirmCert] = useState(null);
   const [form, setForm] = useState({
     certificateId: '',
     studentId: '',
@@ -69,14 +76,18 @@ export default function HRCertificatesPage() {
 
   const [printCert, setPrintCert] = useState(null);
 
-  const loadData = async () => {
+  const isAdmin = userRole === 'ADMIN' || userRole === 'SUPER_ADMIN';
+
+  const loadData = async (includeDel = showDeleted) => {
     setLoading(true);
     try {
-      const [studRes, courseRes, certRes] = await Promise.all([
+      const [meRes, studRes, courseRes, certRes] = await Promise.all([
+        apiRequest('/auth/me').catch(() => null),
         apiRequest('/certificates/students'),
         apiRequest('/courses'),
-        apiRequest('/certificates'),
+        apiRequest(`/certificates${includeDel ? '?includeDeleted=true' : ''}`),
       ]);
+      if (meRes?.user?.roleName) setUserRole(meRes.user.roleName);
       setStudents(studRes.students || []);
       setCourses(courseRes.courses || []);
       setCertificates(certRes.certificates || []);
@@ -88,8 +99,8 @@ export default function HRCertificatesPage() {
   };
 
   useEffect(() => {
-    loadData();
-  }, []);
+    loadData(showDeleted);
+  }, [showDeleted]);
 
   const searchStudents = async (q) => {
     setStudentQuery(q);
@@ -310,6 +321,71 @@ export default function HRCertificatesPage() {
       await loadData();
     } catch (err) {
       setError(err.message || 'Notification retry failed');
+    }
+  };
+
+  const openEditModal = (cert) => {
+    setEditCert(cert);
+    setEditForm({
+      studentName: cert.studentName || '',
+      studentEmail: cert.studentEmail || cert.user?.email || '',
+      studentCustomId: cert.studentCustomId || '',
+      courseTitle: cert.course?.title || cert.courseTitle || '',
+      certificateType: cert.certificateType || 'TRAINING_COMPLETION',
+      gradeOrScore: cert.gradeOrScore || 'A',
+      duration: cert.duration || '',
+      trainingStartDate: cert.trainingStartDate ? new Date(cert.trainingStartDate).toISOString().slice(0, 10) : '',
+      trainingEndDate: cert.trainingEndDate ? new Date(cert.trainingEndDate).toISOString().slice(0, 10) : '',
+      issueDate: cert.issueDate ? new Date(cert.issueDate).toISOString().slice(0, 10) : '',
+      studentStream: cert.templateConfig?.studentStream || '',
+      studentCollege: cert.templateConfig?.studentCollege || '',
+    });
+  };
+
+  const handleSaveEdit = async (e) => {
+    e.preventDefault();
+    if (!editCert) return;
+    setEditSaving(true);
+    setError('');
+    try {
+      const res = await apiRequest(`/certificates/${editCert._id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          ...editForm,
+          trainingStartDate: editForm.trainingStartDate || null,
+          trainingEndDate: editForm.trainingEndDate || null,
+        }),
+      });
+      setMsg(res.message || 'Certificate updated');
+      setEditCert(null);
+      await loadData();
+    } catch (err) {
+      setError(err.message || 'Failed to update certificate');
+    } finally {
+      setEditSaving(false);
+    }
+  };
+
+  const handleSoftDelete = async () => {
+    if (!deleteConfirmCert) return;
+    setError('');
+    try {
+      const res = await apiRequest(`/certificates/${deleteConfirmCert._id}`, { method: 'DELETE' });
+      setMsg(res.message || 'Certificate hidden from screen (retained in database)');
+      setDeleteConfirmCert(null);
+      await loadData();
+    } catch (err) {
+      setError(err.message || 'Failed to delete certificate');
+    }
+  };
+
+  const handleRestoreDeleted = async (certId) => {
+    try {
+      const res = await apiRequest(`/certificates/${certId}/restore`, { method: 'PATCH' });
+      setMsg(res.message || 'Certificate restored');
+      await loadData();
+    } catch (err) {
+      setError(err.message || 'Failed to restore certificate');
     }
   };
 
@@ -842,7 +918,20 @@ export default function HRCertificatesPage() {
       </div>
 
       <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-        <h2 className="text-base font-bold text-slate-800 mb-4">Issued Certificates</h2>
+        <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+          <h2 className="text-base font-bold text-slate-800">Issued Certificates</h2>
+          {isAdmin && (
+            <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-600 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={showDeleted}
+                onChange={(e) => setShowDeleted(e.target.checked)}
+                className="rounded border-slate-300"
+              />
+              Show Hidden / Deleted (Admin)
+            </label>
+          )}
+        </div>
         {loading ? (
           <p className="text-sm text-slate-500">Loading...</p>
         ) : certificates.length === 0 ? (
@@ -894,20 +983,61 @@ export default function HRCertificatesPage() {
                       )}
                     </td>
                     <td className="py-2.5 pr-4">
-                      {cert.isRevoked ? (
+                      {cert.isDeleted ? (
+                        <span className="px-2 py-0.5 text-xs font-bold rounded-full bg-slate-200 text-slate-700">Hidden</span>
+                      ) : cert.isRevoked ? (
                         <span className="px-2 py-0.5 text-xs font-bold rounded-full bg-rose-100 text-rose-700">Revoked</span>
                       ) : (
                         <span className="px-2 py-0.5 text-xs font-bold rounded-full bg-emerald-100 text-emerald-700">Valid</span>
                       )}
                     </td>
-                    <td className="py-2.5 flex items-center gap-2">
+                    <td className="py-2.5 flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setViewCert(cert)}
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-sky-50 hover:bg-sky-100 text-xs font-semibold text-[#0071BC]"
+                        title="View Certificate"
+                      >
+                        <Eye className="w-3.5 h-3.5" /> View
+                      </button>
+                      {!cert.isDeleted && (
+                        <button
+                          type="button"
+                          onClick={() => openEditModal(cert)}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-xs font-semibold text-amber-700"
+                          title="Edit Certificate"
+                        >
+                          <Pencil className="w-3.5 h-3.5" /> Edit
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => triggerLocalPdfDownload(cert, cert.user, cert.course)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700"
+                        className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700"
+                        title="Download PDF"
                       >
-                        <Download className="w-3.5 h-3.5" /> Download PDF
+                        <Download className="w-3.5 h-3.5" /> PDF
                       </button>
+                      {!cert.isDeleted ? (
+                        <button
+                          type="button"
+                          onClick={() => setDeleteConfirmCert(cert)}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-xs font-semibold text-rose-700"
+                          title="Disable from screen (kept in DB)"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" /> Delete
+                        </button>
+                      ) : (
+                        isAdmin && (
+                          <button
+                            type="button"
+                            onClick={() => handleRestoreDeleted(cert._id)}
+                            className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 text-xs font-semibold text-emerald-700"
+                          >
+                            Restore
+                          </button>
+                        )
+                      )}
                     </td>
                   </tr>
                 ))}
@@ -916,6 +1046,212 @@ export default function HRCertificatesPage() {
           </div>
         )}
       </div>
+
+      {/* View Certificate Modal */}
+      {viewCert && (
+        <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-4xl w-full p-5 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-bold text-[#2E3192]">
+                Certificate Preview — {viewCert.certificateId}
+              </h3>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => triggerLocalPdfDownload(viewCert, viewCert.user, viewCert.course)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#0071BC] text-white text-xs font-bold"
+                >
+                  <Download className="w-3.5 h-3.5" /> Download PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewCert(null)}
+                  className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+            <ScaledCertificatePreview
+              theme={viewCert.themeConfig || {}}
+              data={{
+                ...(viewCert.templateConfig || {}),
+                certificateId: viewCert.certificateId,
+                studentName: viewCert.studentName,
+                courseTitle: viewCert.course?.title || viewCert.courseTitle || 'Training Program',
+                certificateType: viewCert.certificateType,
+                trainingStartDate: viewCert.trainingStartDate,
+                trainingEndDate: viewCert.trainingEndDate,
+                duration: viewCert.duration,
+                issueDate: viewCert.issueDate,
+              }}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Edit Certificate Modal */}
+      {editCert && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-4">
+            <h3 className="text-lg font-bold text-[#2E3192]">
+              Edit Certificate — <span className="font-mono">{editCert.certificateId}</span>
+            </h3>
+            <form onSubmit={handleSaveEdit} className="space-y-3 text-sm">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Student Name</label>
+                  <input
+                    required
+                    value={editForm.studentName}
+                    onChange={(e) => setEditForm({ ...editForm, studentName: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Student Email</label>
+                  <input
+                    type="email"
+                    value={editForm.studentEmail}
+                    onChange={(e) => setEditForm({ ...editForm, studentEmail: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-600 mb-1">Course / Program Title</label>
+                <input
+                  required
+                  value={editForm.courseTitle}
+                  onChange={(e) => setEditForm({ ...editForm, courseTitle: e.target.value })}
+                  className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Stream / Degree</label>
+                  <input
+                    value={editForm.studentStream}
+                    onChange={(e) => setEditForm({ ...editForm, studentStream: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">College / Institution</label>
+                  <input
+                    value={editForm.studentCollege}
+                    onChange={(e) => setEditForm({ ...editForm, studentCollege: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Type</label>
+                  <select
+                    value={editForm.certificateType}
+                    onChange={(e) => setEditForm({ ...editForm, certificateType: e.target.value })}
+                    className="w-full px-2 py-2 rounded-lg border border-slate-200 text-xs"
+                  >
+                    {CERTIFICATE_TYPES.map((t) => (
+                      <option key={t.value} value={t.value}>{t.label}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Grade</label>
+                  <input
+                    value={editForm.gradeOrScore}
+                    onChange={(e) => setEditForm({ ...editForm, gradeOrScore: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Duration</label>
+                  <input
+                    value={editForm.duration}
+                    onChange={(e) => setEditForm({ ...editForm, duration: e.target.value })}
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Start Date</label>
+                  <input
+                    type="date"
+                    value={editForm.trainingStartDate}
+                    onChange={(e) => setEditForm({ ...editForm, trainingStartDate: e.target.value })}
+                    className="w-full px-2 py-2 rounded-lg border border-slate-200 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">End Date</label>
+                  <input
+                    type="date"
+                    value={editForm.trainingEndDate}
+                    onChange={(e) => setEditForm({ ...editForm, trainingEndDate: e.target.value })}
+                    className="w-full px-2 py-2 rounded-lg border border-slate-200 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Issue Date</label>
+                  <input
+                    type="date"
+                    value={editForm.issueDate}
+                    onChange={(e) => setEditForm({ ...editForm, issueDate: e.target.value })}
+                    className="w-full px-2 py-2 rounded-lg border border-slate-200 text-xs"
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setEditCert(null)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={editSaving}
+                  className="px-5 py-2 rounded-xl bg-[#0071BC] hover:bg-[#005a96] disabled:opacity-50 text-white text-xs font-bold"
+                >
+                  {editSaving ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Soft Delete Confirmation Modal */}
+      {deleteConfirmCert && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4 border border-rose-200">
+            <h3 className="text-lg font-bold text-rose-700">Hide Certificate From Screen?</h3>
+            <p className="text-sm text-slate-700">
+              Certificate <span className="font-mono font-bold">{deleteConfirmCert.certificateId}</span> ({deleteConfirmCert.studentName}) will be disabled from the screen list, while its full record remains safely stored in MongoDB.
+            </p>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setDeleteConfirmCert(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSoftDelete}
+                className="px-5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold"
+              >
+                Confirm Disable
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
