@@ -1,81 +1,145 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import QRCode from 'qrcode';
-import { WEBSITE_BASE_URL } from '../../lib/api';
+
+export const CERTIFICATE_WIDTH = 1123;
+export const CERTIFICATE_HEIGHT = 794;
+
+export const CERTIFICATE_THEME_PRESETS = [
+  {
+    id: 'original-bla-blue-gold',
+    label: 'Original BLA Blue + Gold',
+    theme: { primary: '#004AAD', secondary: '#0071BC', accent: '#D4AF37', background: '#FAF8F5' },
+  },
+  {
+    id: 'royal-blue-silver',
+    label: 'Royal Blue + Silver',
+    theme: { primary: '#1E3A8A', secondary: '#2563EB', accent: '#C0C0C0', background: '#F8FAFC' },
+  },
+  {
+    id: 'navy-gold',
+    label: 'Navy + Gold',
+    theme: { primary: '#0B1F3A', secondary: '#1D4ED8', accent: '#D4AF37', background: '#FAF8F5' },
+  },
+  {
+    id: 'purple-gold',
+    label: 'Purple + Gold',
+    theme: { primary: '#4A154B', secondary: '#7C3AED', accent: '#D4AF37', background: '#FAF8F5' },
+  },
+  {
+    id: 'emerald-gold',
+    label: 'Emerald + Gold',
+    theme: { primary: '#065F46', secondary: '#059669', accent: '#D4AF37', background: '#FAF8F5' },
+  },
+  {
+    id: 'burgundy-gold',
+    label: 'Burgundy + Gold',
+    theme: { primary: '#7F1D1D', secondary: '#B91C1C', accent: '#D4AF37', background: '#FAF8F5' },
+  },
+  {
+    id: 'teal-silver',
+    label: 'Teal + Silver',
+    theme: { primary: '#0F766E', secondary: '#0D9488', accent: '#C0C0C0', background: '#F8FAFC' },
+  },
+];
 
 export const CERTIFICATE_CATEGORIES = [
   {
     id: 'Industrial / Technical Training',
     label: 'Industrial / Technical Training',
-    theme: {
-      primary: '#2F3542',
-      secondary: '#57606F',
-      accent: '#FF6B00',
-      background: '#F8F9FA',
-    },
+    theme: { primary: '#2F3542', secondary: '#57606F', accent: '#FF6B00', background: '#F8F9FA' },
   },
   {
     id: 'Web Development',
     label: 'Web Development',
-    theme: {
-      primary: '#1E3A8A',
-      secondary: '#2563EB',
-      accent: '#7C3AED',
-      background: '#F8FAFC',
-    },
+    theme: { primary: '#1E3A8A', secondary: '#2563EB', accent: '#7C3AED', background: '#F8FAFC' },
   },
   {
     id: 'Corporate Training',
     label: 'Corporate Training',
-    theme: {
-      primary: '#0F172A',
-      secondary: '#64748B',
-      accent: '#D4AF37',
-      background: '#F8FAFC',
-    },
+    theme: { primary: '#0F172A', secondary: '#64748B', accent: '#D4AF37', background: '#F8FAFC' },
   },
   {
     id: 'Data Science & AI',
     label: 'Data Science & AI',
-    theme: {
-      primary: '#0B1F3A',
-      secondary: '#06B6D4',
-      accent: '#9333EA',
-      background: '#F8FAFC',
-    },
+    theme: { primary: '#0B1F3A', secondary: '#06B6D4', accent: '#9333EA', background: '#F8FAFC' },
   },
   {
     id: 'Creative / Graphic Designing',
     label: 'Creative / Graphic Designing',
-    theme: {
-      primary: '#4A154B',
-      secondary: '#FF6F61',
-      accent: '#EC4899',
-      background: '#FFFDFD',
-    },
+    theme: { primary: '#4A154B', secondary: '#FF6F61', accent: '#EC4899', background: '#FFFDFD' },
   },
   {
     id: 'Healthcare',
     label: 'Healthcare',
-    theme: {
-      primary: '#0F766E',
-      secondary: '#E2E8F0',
-      accent: '#16A34A',
-      background: '#FFFFFF',
-    },
+    theme: { primary: '#0F766E', secondary: '#E2E8F0', accent: '#16A34A', background: '#FFFFFF' },
   },
   {
     id: 'General Academic',
     label: 'General Academic',
-    theme: {
-      primary: '#004AAD',
-      secondary: '#0071BC',
-      accent: '#D4AF37',
-      background: '#FAF8F5',
-    },
+    theme: { primary: '#004AAD', secondary: '#0071BC', accent: '#D4AF37', background: '#FAF8F5' },
   },
 ];
+
+const TYPE_SUBTITLES = {
+  TRAINING_COMPLETION: 'OF COMPLETION',
+  INTERNSHIP: 'OF INTERNSHIP',
+  WORKSHOP: 'OF WORKSHOP',
+  INDUSTRIAL_VISIT: 'OF INDUSTRIAL VISIT',
+  MERIT: 'OF MERIT',
+};
+
+function formatDate(d) {
+  if (!d) return '______________';
+  const dt = new Date(d);
+  if (Number.isNaN(dt.getTime())) return String(d);
+  const dd = String(dt.getDate()).padStart(2, '0');
+  const mm = String(dt.getMonth() + 1).padStart(2, '0');
+  const yyyy = dt.getFullYear();
+  return `${dd}-${mm}-${yyyy}`;
+}
+
+/**
+ * Scales the canonical 1123x794 certificate canvas to fit any container width
+ * while keeping the exact same DOM layout as the PDF export.
+ */
+export function ScaledCertificatePreview({ data = {}, theme = {}, className = '' }) {
+  const containerRef = useRef(null);
+  const [scale, setScale] = useState(0.65);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const update = () => {
+      const w = el.clientWidth;
+      if (w > 0) setScale(Math.min(1, w / CERTIFICATE_WIDTH));
+    };
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  return (
+    <div
+      ref={containerRef}
+      className={`w-full overflow-hidden ${className}`}
+      style={{ height: Math.round(CERTIFICATE_HEIGHT * scale) }}
+    >
+      <div
+        style={{
+          width: CERTIFICATE_WIDTH,
+          height: CERTIFICATE_HEIGHT,
+          transform: `scale(${scale})`,
+          transformOrigin: 'top left',
+        }}
+      >
+        <CertificateTemplate data={data} theme={theme} />
+      </div>
+    </div>
+  );
+}
 
 export default function CertificateTemplate({
   data = {},
@@ -90,16 +154,46 @@ export default function CertificateTemplate({
   const background = theme.background || '#FAF8F5';
 
   const certId = data.certificateId || 'BLA-2026-000001';
-  const verificationUrl =
-    data.verificationUrl ||
-    `${WEBSITE_BASE_URL}/Home/VerifyCertificate?id=${encodeURIComponent(certId)}`;
+
+  const subtitle = TYPE_SUBTITLES[data.certificateType] || 'OF COMPLETION';
+  const certTypeLabel = String(data.certificateType || 'TRAINING_COMPLETION').replace(/_/g, ' ');
+  const studentName = data.studentName || 'Student Name';
+  const studentStream = data.studentStream || '';
+  const studentCollege = data.studentCollege || '';
+  const courseTitle = data.courseTitle || data.course?.title || 'Course / Program';
+  const duration = data.duration || '________';
+  const startDate = formatDate(data.trainingStartDate);
+  const endDate = formatDate(data.trainingEndDate);
+  const issueDate = formatDate(data.issueDate || new Date());
+
+  const qrPayloadText = [
+    'BARROWNZ LEARNING ACADEMY',
+    'OFFICIAL CERTIFICATE RECORD',
+    `Certificate ID: ${certId}`,
+    `Name: ${studentName}`,
+    studentStream || studentCollege
+      ? `Academic: ${[studentStream, studentCollege].filter(Boolean).join(' - ')}`
+      : null,
+    `Type: ${certTypeLabel}`,
+    `Course: ${courseTitle}`,
+    data.duration ? `Duration: ${data.duration}` : null,
+    data.trainingStartDate || data.trainingEndDate ? `Period: ${startDate} to ${endDate}` : null,
+    `Issue Date: ${issueDate}`,
+    '',
+    'For verification or queries, contact:',
+    'Barrownz Learning Academy (HR / Admin)',
+    'www.barrownzlearning.com',
+  ]
+    .filter((line) => line !== null)
+    .join('\n');
 
   useEffect(() => {
     let active = true;
-    QRCode.toDataURL(verificationUrl, {
-      width: 140,
+    QRCode.toDataURL(qrPayloadText, {
+      width: 180,
       margin: 1,
-      color: { dark: '#0F172A', light: '#FFFFFF' },
+      errorCorrectionLevel: 'M',
+      color: { dark: '#0f172a', light: '#ffffff' },
     })
       .then((url) => {
         if (active) setQrDataUrl(url);
@@ -108,238 +202,458 @@ export default function CertificateTemplate({
     return () => {
       active = false;
     };
-  }, [verificationUrl]);
-
-  const title = data.title || 'CERTIFICATE';
-  const subtitle = data.subtitle || 'OF COMPLETION';
-  const institutionName = data.institutionName || 'BARROWNZ LEARNING';
-  const slogan = data.slogan || 'Educate-Innovate-Connect-Inspire';
-  const studentName = data.studentName || '____________________';
-  const otrNumber = data.otrNumber || '';
-  const collegeName = data.collegeName || '____________________';
-  const courseName = data.courseName || '____________________';
-  const duration = data.duration || '____';
-  const startDate = data.startDate || '__________';
-  const endDate = data.endDate || '__________';
-  const issueDate = data.issueDate || '__________';
-  const signatoryName = data.signatoryName || 'Authorized Signatory';
-  const trainingHeadName = data.trainingHeadName || '';
-  const websiteUrl = data.websiteUrl || 'www.barrownz.com';
+  }, [qrPayloadText]);
 
   return (
     <div
-      className={`relative w-full aspect-[1.414/1] overflow-hidden border border-slate-300 shadow-lg select-none print:shadow-none print:border-0 ${className}`}
-      style={{ backgroundColor: background, fontFamily: 'Georgia, serif' }}
+      className={`relative overflow-hidden select-none ${className}`}
+      style={{
+        width: CERTIFICATE_WIDTH,
+        height: CERTIFICATE_HEIGHT,
+        backgroundColor: background,
+        fontFamily: '"Segoe UI", system-ui, -apple-system, sans-serif',
+      }}
     >
-      {/* Grey side background sections */}
+      {/* SVG Background: Crisp Grey Side Wings, Accent V-Ribbon, Primary/Secondary V-Header */}
+      <svg
+        viewBox="0 0 1123 794"
+        width="1123"
+        height="794"
+        style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
+      >
+        <defs>
+          <linearGradient id="blaHeaderGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor={primary} />
+            <stop offset="100%" stopColor={secondary} />
+          </linearGradient>
+        </defs>
+        <polygon points="0,150 360,260 0,415" fill="#cbd5e1" opacity="0.55" />
+        <polygon points="1123,150 763,260 1123,415" fill="#cbd5e1" opacity="0.55" />
+        <polygon points="0,0 1123,0 1123,182 561.5,316 0,182" fill={accent} />
+        <polygon points="0,0 1123,0 1123,166 561.5,296 0,166" fill="url(#blaHeaderGrad)" />
+      </svg>
+
+      {/* Crisp Double-Line Designer Border Frame */}
       <div
-        className="absolute inset-x-0 top-[20%] bottom-0 pointer-events-none"
         style={{
-          background:
-            'linear-gradient(150deg, #cbd5e1 0%, #e2e8f0 18%, transparent 18.2%, transparent 81.8%, #cbd5e1 82%, #94a3b8 100%)',
-          opacity: 0.45,
+          position: 'absolute',
+          top: 14,
+          left: 14,
+          right: 26,
+          bottom: 14,
+          border: '1.5px solid rgba(51, 65, 85, 0.8)',
+          pointerEvents: 'none',
+          zIndex: 20,
+        }}
+      />
+      <div
+        style={{
+          position: 'absolute',
+          top: 19,
+          left: 19,
+          right: 31,
+          bottom: 19,
+          border: `1px solid ${accent}`,
+          opacity: 0.55,
+          pointerEvents: 'none',
+          zIndex: 20,
         }}
       />
 
-      {/* Golden / Accent diagonal ribbon under header */}
+      {/* Subtle Center Watermark positioned behind body text */}
       <div
-        className="absolute inset-x-0 top-0 h-[39%]"
         style={{
-          backgroundColor: accent,
-          clipPath: 'polygon(0 0, 100% 0, 100% 56%, 50% 100%, 0 56%)',
-        }}
-      />
-
-      {/* Primary + Secondary curved/diagonal top header */}
-      <div
-        className="absolute inset-x-0 top-0 h-[36.5%] px-6 sm:px-10 pt-4 sm:pt-6 flex items-start justify-between text-white"
-        style={{
-          background: `linear-gradient(135deg, ${primary} 0%, ${secondary} 55%, ${primary} 100%)`,
-          clipPath: 'polygon(0 0, 100% 0, 100% 54%, 50% 98%, 0 54%)',
+          position: 'absolute',
+          left: 0,
+          right: 0,
+          bottom: 168,
+          display: 'flex',
+          justifyContent: 'center',
+          pointerEvents: 'none',
+          zIndex: 5,
+          opacity: 0.055,
         }}
       >
-        {/* Top-Left: BLA Logo */}
-        <div className="flex flex-col items-center text-center w-[22%]">
-          <div className="w-10 h-10 sm:w-14 sm:h-14 rounded-xl bg-white/95 p-1 shadow flex items-center justify-center">
-            <span
-              className="font-sans font-black text-sm sm:text-lg tracking-tight"
-              style={{ color: primary }}
+        <img
+          src="/images/certificate/bla-logo.jpg"
+          alt=""
+          style={{ width: 250, height: 250, objectFit: 'contain', filter: 'grayscale(100%)' }}
+        />
+      </div>
+
+      {/* Top Header Content */}
+      <div
+        style={{
+          position: 'relative',
+          zIndex: 30,
+          display: 'flex',
+          alignItems: 'flex-start',
+          justifyContent: 'space-between',
+          padding: '28px 46px 0 42px',
+        }}
+      >
+        {/* Top-Left BLA Logo */}
+        <div
+          style={{
+            width: 112,
+            backgroundColor: 'rgba(255,255,255,0.96)',
+            borderRadius: 8,
+            padding: 6,
+            boxShadow: '0 2px 6px rgba(0,0,0,0.12)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+          }}
+        >
+          <img
+            src="/images/certificate/bla-logo.jpg"
+            alt="Barrownz Learning Academy"
+            style={{ width: '100%', height: 'auto', objectFit: 'contain' }}
+          />
+        </div>
+
+        {/* Top-Center Title */}
+        <div style={{ textAlign: 'center', paddingTop: 4 }}>
+          <h1
+            style={{
+              fontSize: 44,
+              fontWeight: 700,
+              fontFamily: 'Georgia, "Times New Roman", serif',
+              letterSpacing: '0.2em',
+              color: '#ffffff',
+              lineHeight: 1.05,
+              margin: 0,
+              textShadow: '0 2px 6px rgba(0, 0, 0, 0.28)',
+            }}
+          >
+            CERTIFICATE
+          </h1>
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 10,
+              marginTop: 8,
+            }}
+          >
+            <span style={{ width: 28, height: 1.5, backgroundColor: accent, opacity: 0.85 }} />
+            <p
+              style={{
+                fontSize: 14,
+                fontWeight: 700,
+                letterSpacing: '0.28em',
+                color: accent,
+                margin: 0,
+                textShadow: '0 1px 3px rgba(0, 0, 0, 0.2)',
+              }}
             >
-              BLA
-            </span>
+              {subtitle}
+            </p>
+            <span style={{ width: 28, height: 1.5, backgroundColor: accent, opacity: 0.85 }} />
           </div>
-          <p className="mt-1 font-sans font-extrabold text-[8px] sm:text-[11px] tracking-wider uppercase leading-tight text-white">
-            {institutionName}
-          </p>
         </div>
 
-        {/* Top-Center: Certificate Title */}
-        <div className="text-center flex-1 pt-1">
-          <h2 className="font-serif font-extrabold text-xl sm:text-4xl tracking-widest uppercase text-white drop-shadow-sm">
-            {title}
-          </h2>
-          <p className="font-sans font-semibold text-[10px] sm:text-sm tracking-[0.28em] uppercase text-white/90 mt-0.5">
-            {subtitle}
-          </p>
-        </div>
-
-        {/* Top-Right: Accreditation Badges */}
-        <div className="w-[24%] grid grid-cols-2 gap-1 sm:gap-1.5">
-          {['Skill India', 'NSDC', 'ISO 9001', 'MSME'].map((badge) => (
+        {/* Top-Right 4 Accreditation Logos */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, width: 210 }}>
+          {[
+            { src: '/images/certificate/skill-india.png', alt: 'Skill India' },
+            { src: '/images/certificate/nsdc.png', alt: 'NSDC' },
+            { src: '/images/certificate/iso9001.png', alt: 'ISO 9001' },
+            { src: '/images/certificate/msme.png', alt: 'MSME' },
+          ].map((logo) => (
             <div
-              key={badge}
-              className="bg-white/95 text-slate-800 rounded px-1 py-0.5 sm:py-1 text-center font-sans font-bold text-[7px] sm:text-[9px] shadow-sm border border-slate-200"
+              key={logo.alt}
+              style={{
+                backgroundColor: '#ffffff',
+                borderRadius: 6,
+                padding: '4px 6px',
+                height: 42,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                boxShadow: '0 1px 3px rgba(0,0,0,0.1)',
+                border: '1px solid rgba(226,232,240,0.8)',
+              }}
             >
-              {badge}
+              <img src={logo.src} alt={logo.alt} style={{ maxHeight: 32, width: 'auto', objectFit: 'contain' }} />
             </div>
           ))}
         </div>
       </div>
 
-      {/* Center Golden Circular Medal / Emblem */}
-      <div className="absolute left-1/2 top-[29.5%] -translate-x-1/2 -translate-y-1/2 z-10">
+      {/* Center Gold Medal pinned cleanly to V-tip */}
+      <div
+        style={{
+          position: 'absolute',
+          left: '50%',
+          top: 222,
+          transform: 'translateX(-50%)',
+          zIndex: 30,
+        }}
+      >
         <div
-          className="w-16 h-16 sm:w-24 sm:h-24 rounded-full flex items-center justify-center shadow-md border-4 border-white"
           style={{
-            background: `radial-gradient(circle, #FFFBEB 0%, ${accent} 70%, #92400E 100%)`,
+            width: 112,
+            height: 112,
+            borderRadius: '9999px',
+            overflow: 'hidden',
+            border: '3px solid #ffffff',
+            backgroundColor: '#ffffff',
+            boxShadow: '0 6px 16px rgba(0,0,0,0.2)',
           }}
         >
-          <div className="w-12 h-12 sm:w-18 sm:h-18 rounded-full bg-white/90 flex flex-col items-center justify-center text-center px-1">
-            <span className="text-[10px] sm:text-xs font-extrabold" style={{ color: primary }}>
-              BLA
-            </span>
-            <span className="text-[6px] sm:text-[8px] font-sans font-bold uppercase text-amber-700">
-              Certified
-            </span>
-          </div>
+          <img
+            src="/images/certificate/gold-medal.jpg"
+            alt="BLA Gold Medal"
+            style={{ width: '100%', height: '100%', objectFit: 'cover', transform: 'scale(1.06)' }}
+          />
         </div>
       </div>
 
-      {/* Main Certificate Body */}
-      <div className="relative z-10 h-full flex flex-col justify-between pt-[26%] sm:pt-[27%] pb-5 sm:pb-7 px-8 sm:px-14 text-center">
-        <div className="space-y-1.5 sm:space-y-2.5">
-          <p
-            className="italic font-semibold text-xs sm:text-lg"
-            style={{ color: primary }}
-          >
-            &ldquo;{slogan}&rdquo;
-          </p>
-          <p className="text-[10px] sm:text-xs text-slate-700">
-            This is to certify that
-          </p>
-
-          <p className="text-xs sm:text-base text-slate-900 leading-relaxed max-w-2xl mx-auto">
-            Mr./Ms.{' '}
-            <span className="font-bold border-b border-slate-700 px-2">
-              {studentName}
-            </span>
-            {otrNumber ? (
-              <span className="text-[10px] sm:text-xs font-mono text-slate-600 ml-1">
-                (OTR: {otrNumber})
-              </span>
-            ) : null}{' '}
-            of{' '}
-            <span className="font-semibold border-b border-slate-700 px-2">
-              {collegeName}
-            </span>{' '}
-            has successfully completed{' '}
-            <span className="font-bold border-b border-slate-700 px-2">
-              {duration}
-            </span>{' '}
-            training on{' '}
-            <span className="font-bold border-b border-slate-700 px-2">
-              {courseName}
-            </span>{' '}
-            organized by our institution from{' '}
-            <span className="font-semibold border-b border-slate-700 px-1.5">
-              {startDate}
-            </span>{' '}
-            to{' '}
-            <span className="font-semibold border-b border-slate-700 px-1.5">
-              {endDate}
-            </span>
-            .
-          </p>
-
-          <p className="text-[10px] sm:text-xs text-slate-700 pt-0.5">
-            We wish him/her best for his/her career.
-          </p>
-        </div>
-
-        {/* Bottom Row: Date + Cert ID + QR (Left/Center) & Stamp + Signature (Right) */}
-        <div className="flex items-end justify-between gap-4 pt-2">
-          {/* Bottom-Left: Date & Certificate ID */}
-          <div className="text-left space-y-1">
-            <div className="border-t border-slate-700 pt-1 min-w-[100px] sm:min-w-[140px]">
-              <p className="text-[9px] sm:text-xs font-bold text-slate-800">
-                DATE: <span className="font-normal">{issueDate}</span>
-              </p>
-            </div>
-            <p className="font-mono text-[8px] sm:text-[10px] font-bold text-slate-700">
-              Certificate ID: <span style={{ color: primary }}>{certId}</span>
-            </p>
-          </div>
-
-          {/* Bottom-Center: Real Scannable QR Code */}
-          <div className="flex flex-col items-center">
-            {qrDataUrl ? (
-              <img
-                src={qrDataUrl}
-                alt={`QR Verification for ${certId}`}
-                className="w-11 h-11 sm:w-16 sm:h-16 border border-slate-300 rounded bg-white p-0.5"
-              />
-            ) : (
-              <div className="w-11 h-11 sm:w-16 sm:h-16 border border-slate-300 rounded bg-white" />
-            )}
-            <span className="text-[6px] sm:text-[8px] font-sans font-semibold text-slate-500 mt-0.5">
-              Scan to Verify
-            </span>
-          </div>
-
-          {/* Bottom-Right: Official Stamp & Signature */}
-          <div className="text-center relative min-w-[110px] sm:min-w-[160px]">
-            {data.sealUrl ? (
-              <img
-                src={data.sealUrl}
-                alt="Official Seal"
-                className="w-10 h-10 sm:w-14 sm:h-14 object-contain mx-auto opacity-85 -mb-2"
-              />
-            ) : (
-              <div
-                className="w-10 h-10 sm:w-14 sm:h-14 rounded-full border-2 border-dashed mx-auto flex items-center justify-center text-[6px] sm:text-[8px] font-sans font-bold uppercase opacity-80 -mb-2"
-                style={{ borderColor: primary, color: primary }}
-              >
-                BLA SEAL
-              </div>
-            )}
-            {data.signatureUrl && (
-              <img
-                src={data.signatureUrl}
-                alt="Signature"
-                className="h-6 sm:h-8 object-contain mx-auto"
-              />
-            )}
-            <div className="border-t border-slate-700 pt-1 mt-1">
-              <p className="text-[9px] sm:text-xs font-bold uppercase text-slate-800">
-                {signatoryName}
-              </p>
-              {trainingHeadName && (
-                <p className="text-[7px] sm:text-[9px] text-slate-500">
-                  {trainingHeadName}
-                </p>
-              )}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* Vertical Website Address on Right Edge */}
+      {/* Body Content pinned cleanly below Gold Medal */}
       <div
-        className="absolute right-1.5 sm:right-2.5 bottom-6 font-sans text-[8px] sm:text-[10px] font-semibold tracking-wider text-slate-600"
-        style={{ writingMode: 'vertical-rl' }}
+        style={{
+          position: 'absolute',
+          left: 72,
+          right: 72,
+          top: 356,
+          zIndex: 20,
+          textAlign: 'center',
+        }}
       >
-        {websiteUrl}
+        <p
+          style={{
+            fontSize: 24,
+            fontStyle: 'italic',
+            fontWeight: 700,
+            letterSpacing: '0.04em',
+            color: accent,
+            fontFamily: 'Georgia, "Times New Roman", serif',
+            margin: 0,
+          }}
+        >
+          “Educate-Innovate-Connect-Inspire”
+        </p>
+
+        <div
+          style={{
+            marginTop: 18,
+            fontSize: 16.5,
+            lineHeight: 2.1,
+            color: '#334155',
+            maxWidth: 920,
+            marginLeft: 'auto',
+            marginRight: 'auto',
+            wordBreak: 'break-word',
+          }}
+        >
+          <span>This is to certify that Mr./Ms. </span>
+          <span
+            style={{
+              display: 'inline-block',
+              minWidth: 220,
+              borderBottom: '1.5px solid #334155',
+              padding: '0 14px',
+              fontSize: 18.5,
+              fontWeight: 700,
+              color: '#0f172a',
+              letterSpacing: '0.02em',
+            }}
+          >
+            {studentName}
+          </span>
+          {(studentStream || studentCollege) && (
+            <>
+              <span> of </span>
+              <span
+                style={{
+                  display: 'inline-block',
+                  minWidth: 90,
+                  borderBottom: '1px solid #334155',
+                  padding: '0 10px',
+                  fontWeight: 600,
+                  color: '#0f172a',
+                }}
+              >
+                {studentStream || '—'}
+              </span>
+              <span> from </span>
+              <span
+                style={{
+                  display: 'inline-block',
+                  minWidth: 210,
+                  borderBottom: '1px solid #334155',
+                  padding: '0 12px',
+                  fontWeight: 600,
+                  color: '#0f172a',
+                }}
+              >
+                {studentCollege || '—'}
+              </span>
+            </>
+          )}
+          <span> has successfully completed </span>
+          <span
+            style={{
+              display: 'inline-block',
+              minWidth: 110,
+              borderBottom: '1px solid #334155',
+              padding: '0 10px',
+              fontWeight: 600,
+              color: '#0f172a',
+            }}
+          >
+            {duration}
+          </span>
+          <span> training in </span>
+          <span
+            style={{
+              display: 'inline-block',
+              minWidth: 240,
+              borderBottom: '1px solid #334155',
+              padding: '0 12px',
+              fontWeight: 600,
+              color: '#0f172a',
+            }}
+          >
+            {courseTitle}
+          </span>
+          <span> organized by our institution from </span>
+          <span
+            style={{
+              display: 'inline-block',
+              minWidth: 125,
+              borderBottom: '1px solid #334155',
+              padding: '0 10px',
+              fontWeight: 600,
+              color: '#0f172a',
+            }}
+          >
+            {startDate}
+          </span>
+          <span> to </span>
+          <span
+            style={{
+              display: 'inline-block',
+              minWidth: 125,
+              borderBottom: '1px solid #334155',
+              padding: '0 10px',
+              fontWeight: 600,
+              color: '#0f172a',
+            }}
+          >
+            {endDate}
+          </span>
+          <span>.</span>
+        </div>
+
+        <p style={{ fontSize: 16, fontWeight: 700, color: '#0f172a', marginTop: 18 }}>
+          We wish him/her the best for his/her career.
+        </p>
       </div>
+
+      {/* Footer: Issue Date | Certificate ID + QR | Stamp + Signature */}
+      <div
+        style={{
+          position: 'absolute',
+          bottom: 34,
+          left: 64,
+          right: 72,
+          zIndex: 20,
+          display: 'flex',
+          alignItems: 'flex-end',
+          justifyContent: 'space-between',
+        }}
+      >
+        {/* Bottom-Left Issue Date */}
+        <div style={{ textAlign: 'center', width: 170 }}>
+          <div
+            style={{
+              borderBottom: '1px solid #334155',
+              paddingBottom: 4,
+              fontSize: 14,
+              fontWeight: 600,
+              color: '#1e293b',
+            }}
+          >
+            {issueDate}
+          </div>
+          <p style={{ fontSize: 13, fontWeight: 700, color: '#1e293b', marginTop: 6 }}>Issue Date</p>
+        </div>
+
+        {/* Bottom-Center Certificate ID + QR */}
+        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 14 }}>
+          <div style={{ textAlign: 'center', width: 195 }}>
+            <div
+              style={{
+                borderBottom: '1px solid #334155',
+                paddingBottom: 4,
+                fontSize: 14,
+                fontFamily: 'monospace',
+                fontWeight: 700,
+                color: '#1e293b',
+              }}
+            >
+              {certId}
+            </div>
+            <p style={{ fontSize: 13, fontWeight: 700, color: '#1e293b', marginTop: 6 }}>Certificate ID</p>
+          </div>
+          {qrDataUrl && (
+            <img
+              src={qrDataUrl}
+              alt="Verification QR"
+              style={{
+                width: 60,
+                height: 60,
+                border: '1px solid #cbd5e1',
+                backgroundColor: '#ffffff',
+                padding: 2,
+                flexShrink: 0,
+              }}
+            />
+          )}
+        </div>
+
+        {/* Bottom-Right Stamp & Signature */}
+        <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', width: 170 }}>
+          <img
+            src="/images/certificate/stamp-signature.png"
+            alt="Barrownz Pearl Web Private Limited Stamp & Signature"
+            style={{ width: 108, height: 108, objectFit: 'contain', marginBottom: -26, pointerEvents: 'none' }}
+          />
+          <div style={{ width: '100%', borderTop: '1px solid #334155', paddingTop: 5, textAlign: 'center' }}>
+            <p style={{ fontSize: 13, fontWeight: 700, color: '#1e293b', margin: 0 }}>Signature</p>
+          </div>
+        </div>
+      </div>
+
+      {/* Vertical Website URL on Right Edge (SVG text for exact html2canvas rendering) */}
+      <svg
+        viewBox="0 0 24 220"
+        style={{
+          position: 'absolute',
+          right: 3,
+          bottom: 24,
+          width: 20,
+          height: 185,
+          zIndex: 20,
+          pointerEvents: 'none',
+        }}
+      >
+        <text
+          x="14"
+          y="210"
+          fill="#334155"
+          fontSize="12"
+          fontWeight="600"
+          fontFamily="Segoe UI, system-ui, sans-serif"
+          letterSpacing="0.8"
+          transform="rotate(-90 14 210)"
+        >
+          www.barrownzlearning.com
+        </text>
+      </svg>
     </div>
   );
 }

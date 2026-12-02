@@ -11,7 +11,7 @@ export default function AdminUsersPage() {
   const [maxAdmins, setMaxAdmins] = useState(2);
   const [roleFilter, setRoleFilter] = useState('ALL');
 
-  const [form, setForm] = useState({ name: '', email: '', phone: '', password: '', roleName: 'TRAINER' });
+  const [form, setForm] = useState({ name: '', email: '', phone: '', password: '', roleName: 'TRAINER', employeeId: '', department: '' });
   const [otp, setOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [emailVerified, setEmailVerified] = useState(false);
@@ -300,6 +300,7 @@ export default function AdminUsersPage() {
             className="px-3 py-2.5 rounded-lg border border-slate-200"
           >
             <option value="TRAINER">TRAINER</option>
+            <option value="HR">HR (Human Resources)</option>
             {canCreateAdmin && <option value="ADMIN">ADMIN</option>}
           </select>
         </div>
@@ -322,6 +323,23 @@ export default function AdminUsersPage() {
             >
               Verify Email OTP
             </button>
+          </div>
+        )}
+
+        {form.roleName === 'HR' && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <input
+              placeholder="Employee ID (e.g. BLA-HR-001)"
+              value={form.employeeId}
+              onChange={(e) => setForm({ ...form, employeeId: e.target.value })}
+              className="px-3 py-2.5 rounded-lg border border-slate-200"
+            />
+            <input
+              placeholder="Department (e.g. Human Resources)"
+              value={form.department}
+              onChange={(e) => setForm({ ...form, department: e.target.value })}
+              className="px-3 py-2.5 rounded-lg border border-slate-200"
+            />
           </div>
         )}
 
@@ -351,6 +369,7 @@ export default function AdminUsersPage() {
           {[
             { key: 'ALL', label: 'All' },
             { key: 'ADMIN', label: 'Admins' },
+            { key: 'HR', label: 'HR' },
             { key: 'TRAINER', label: 'Trainers' },
             { key: 'STUDENT', label: 'Students' },
           ].map((tab) => (

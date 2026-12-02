@@ -16,6 +16,7 @@ import { apiRequest, WEBSITE_BASE_URL } from '../../../lib/api';
 import BrandLoader from '../../../components/shared/BrandLoader';
 import CertificateTemplate, {
   CERTIFICATE_CATEGORIES,
+  ScaledCertificatePreview,
 } from '../../../components/certificates/CertificateTemplate';
 
 export default function AdminCertificatesPage() {
@@ -457,7 +458,7 @@ export default function AdminCertificatesPage() {
                     {c.certificateId}
                   </td>
                   <td className="py-3 px-4 font-semibold">{c.studentName}</td>
-                  <td className="py-3 px-4">{c.course?.title || '—'}</td>
+                  <td className="py-3 px-4">{c.course?.title || c.courseTitle || '—'}</td>
                   <td className="py-3 px-4">
                     {c.isRevoked ? (
                       <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold text-[10px]">
@@ -541,14 +542,18 @@ export default function AdminCertificatesPage() {
               </div>
             </div>
             <div id="bla-cert-print-area">
-              <CertificateTemplate
+              <ScaledCertificatePreview
                 theme={previewCert.themeConfig || {}}
                 data={{
                   ...(previewCert.templateConfig || {}),
                   certificateId: previewCert.certificateId,
                   studentName: previewCert.studentName,
-                  courseName: previewCert.course?.title || 'Training Program',
-                  issueDate: new Date(previewCert.issueDate).toLocaleDateString('en-IN'),
+                  courseTitle: previewCert.course?.title || previewCert.courseTitle || 'Training Program',
+                  certificateType: previewCert.certificateType,
+                  trainingStartDate: previewCert.trainingStartDate,
+                  trainingEndDate: previewCert.trainingEndDate,
+                  duration: previewCert.duration,
+                  issueDate: previewCert.issueDate,
                   verificationUrl: previewCert.verificationUrl,
                 }}
               />

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import { Upload, Search, CheckCircle2, X } from 'lucide-react';
-import { apiRequest } from '../../lib/api';
+import { apiRequest, resolveCmsMediaUrl } from '../../lib/api';
 
 export default function MediaPickerModal({ isOpen, onClose, onSelect }) {
   const [items, setItems] = useState([]);
@@ -122,7 +122,7 @@ export default function MediaPickerModal({ isOpen, onClose, onSelect }) {
               >
                 <div className="aspect-video w-full bg-slate-200 relative overflow-hidden">
                   {item.mimeType.startsWith('image/') ? (
-                    <img src={item.url} alt={item.altText || item.originalName} className="w-full h-full object-cover" />
+                    <img src={resolveCmsMediaUrl(item.url)} alt={item.altText || item.originalName} className="w-full h-full object-cover" />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-xs font-bold text-slate-600">PDF</div>
                   )}

@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Upload, RefreshCw, Trash2, Search } from 'lucide-react';
-import { apiRequest } from '../../../../lib/api';
+import { apiRequest, resolveCmsMediaUrl } from '../../../../lib/api';
 import BrandLoader from '../../../../components/shared/BrandLoader';
 
 export default function CmsMediaLibraryPage() {
@@ -179,11 +179,7 @@ export default function CmsMediaLibraryPage() {
               <div className="aspect-video bg-slate-100 relative">
                 {item.mimeType.startsWith('image/') ? (
                   <img
-                    src={
-                      item.url && (item.url.startsWith('/uploads/') || item.url.startsWith('/api/'))
-                        ? `${(process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api').replace(/\/api\/?$/, '')}${item.url}`
-                        : item.url
-                    }
+                    src={resolveCmsMediaUrl(item.url)}
                     alt={item.altText || item.originalName}
                     className="w-full h-full object-cover"
                   />

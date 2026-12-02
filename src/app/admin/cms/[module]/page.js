@@ -16,16 +16,11 @@ import {
   Search,
   X,
 } from 'lucide-react';
-import { apiRequest, WEBSITE_BASE_URL } from '../../../../lib/api';
+import { apiRequest, resolveCmsMediaUrl } from '../../../../lib/api';
 import MediaPickerModal from '../../../../components/cms/MediaPickerModal';
 
-const BACKEND_ORIGIN = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api').replace(/\/api\/?$/, '');
-
 function resolvePreviewUrl(url) {
-  if (!url) return '';
-  if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:')) return url;
-  if (url.startsWith('/uploads/') || url.startsWith('/api/')) return `${BACKEND_ORIGIN}${url}`;
-  return `${WEBSITE_BASE_URL}${url.startsWith('/') ? url : `/${url}`}`;
+  return resolveCmsMediaUrl(url, { fallbackToWebsite: true });
 }
 
 const MODULE_SCHEMAS = {
@@ -437,7 +432,7 @@ export default function CmsModuleEditorPage() {
               <div key={item._id} className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm flex flex-col justify-between">
                 {img && (
                   <div className="aspect-video bg-slate-100">
-                    <img src={img && (img.startsWith('/uploads/') || img.startsWith('/api/')) ? `${(process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api').replace(/\/api\/?$/, '')}${img}` : img} alt={cfg.displayTitle(item)} className="w-full h-full object-cover" />
+                    <img src={img} alt={cfg.displayTitle(item)} className="w-full h-full object-cover" />
                   </div>
                 )}
                 <div className="p-4 space-y-2 text-xs flex-1">
@@ -518,7 +513,7 @@ export default function CmsModuleEditorPage() {
                       <label className="block font-bold text-[#2E3192]">{f.label}</label>
                       <div className="flex flex-wrap items-center gap-4">
                         {previewUrl ? (
-                          <img src={previewUrl.startsWith('/uploads/') || previewUrl.startsWith('/api/') ? `${(process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api').replace(/\/api\/?$/, '')}${previewUrl}` : previewUrl} alt="Preview" className="h-20 w-36 object-cover rounded-xl border border-slate-200 bg-white shadow-sm" />
+                          <img src={previewUrl} alt="Preview" className="h-20 w-36 object-cover rounded-xl border border-slate-200 bg-white shadow-sm" />
                         ) : (
                           <div className="h-20 w-36 rounded-xl border border-dashed border-slate-300 bg-white flex items-center justify-center text-[11px] text-slate-400">
                             No Image

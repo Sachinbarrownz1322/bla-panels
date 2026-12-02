@@ -1,0 +1,22 @@
+'use client';
+
+import React from 'react';
+import { LayoutDashboard, Award } from 'lucide-react';
+import PortalShell from '../../components/shared/PortalShell';
+
+const HR_NAV = [
+  { label: 'HR Dashboard', href: '/hr', icon: <LayoutDashboard className="w-4 h-4" /> },
+  { label: 'Certificates', href: '/hr/certificates', icon: <Award className="w-4 h-4" /> },
+];
+
+export default function HRLayout({ children }) {
+  return (
+    <PortalShell
+      title="HR Certificate Console"
+      allowedRoles={['HR', 'ADMIN', 'SUPER_ADMIN']}
+      navItems={HR_NAV}
+    >
+      {children}
+    </PortalShell>
+  );
+}

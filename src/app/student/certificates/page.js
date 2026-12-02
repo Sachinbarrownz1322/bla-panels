@@ -1,10 +1,11 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { BadgeCheck, ExternalLink, ShieldCheck, Printer, Eye, X } from 'lucide-react';
+import { BadgeCheck, ExternalLink, ShieldCheck, Download, Eye, X } from 'lucide-react';
 import { apiRequest, WEBSITE_BASE_URL } from '../../../lib/api';
 import BrandLoader from '../../../components/shared/BrandLoader';
-import CertificateTemplate from '../../../components/certificates/CertificateTemplate';
+import CertificateTemplate, { ScaledCertificatePreview } from '../../../components/certificates/CertificateTemplate';
+import { buildCertificateFilename, downloadCertificatePdf } from '../../../lib/certificatePdf';
 
 export default function StudentCertificatesPage() {
   const [certificates, setCertificates] = useState([]);
@@ -101,7 +102,7 @@ export default function StudentCertificatesPage() {
               </div>
 
               <div>
-                <h3 className="text-base font-bold text-[#2E3192]">{c.course?.title}</h3>
+                <h3 className="text-base font-bold text-[#2E3192]">{c.course?.title || c.courseTitle || 'Training Program'}</h3>
                 <p className="text-xs text-slate-600 mt-0.5">
                   Awarded to <strong>{c.studentName}</strong> • Grade: <strong>{c.gradeOrScore}</strong>
                 </p>
@@ -149,11 +150,16 @@ export default function StudentCertificatesPage() {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => window.print()}
+                  onClick={() => {
+                    const el = document.getElementById('bla-student-cert-print');
+                    downloadCertificatePdf(el, buildCertificateFilename(previewCert, previewCert.user)).catch((err) =>
+                      setError(err.message || 'Failed to download PDF')
+                    );
+                  }}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2E3192] text-white text-xs font-bold cursor-pointer"
                 >
-                  <Printer className="w-4 h-4" />
-                  Download PDF / Print
+                  <Download className="w-4 h-4" />
+                  Download PDF
                 </button>
                 <button
                   type="button"
@@ -164,18 +170,39 @@ export default function StudentCertificatesPage() {
                 </button>
               </div>
             </div>
-            <div id="bla-student-cert-print">
-              <CertificateTemplate
-                theme={previewCert.themeConfig || {}}
-                data={{
-                  ...(previewCert.templateConfig || {}),
-                  certificateId: previewCert.certificateId,
-                  studentName: previewCert.studentName,
-                  courseName: previewCert.course?.title || 'Training Program',
-                  issueDate: new Date(previewCert.issueDate).toLocaleDateString('en-IN'),
-                  verificationUrl: previewCert.verificationUrl,
-                }}
-              />
+            <ScaledCertificatePreview
+              theme={previewCert.themeConfig || {}}
+              data={{
+                ...(previewCert.templateConfig || {}),
+                certificateId: previewCert.certificateId,
+                studentName: previewCert.studentName,
+                courseTitle: previewCert.course?.title || previewCert.courseTitle || 'Training Program',
+                certificateType: previewCert.certificateType,
+                trainingStartDate: previewCert.trainingStartDate,
+                trainingEndDate: previewCert.trainingEndDate,
+                duration: previewCert.duration,
+                issueDate: previewCert.issueDate,
+                verificationUrl: previewCert.verificationUrl,
+              }}
+            />
+            <div className="fixed -left-[9999px] top-0 w-[1123px] h-[794px] bg-white pointer-events-none">
+              <div id="bla-student-cert-print">
+                <CertificateTemplate
+                  theme={previewCert.themeConfig || {}}
+                  data={{
+                    ...(previewCert.templateConfig || {}),
+                    certificateId: previewCert.certificateId,
+                    studentName: previewCert.studentName,
+                    courseTitle: previewCert.course?.title || previewCert.courseTitle || 'Training Program',
+                    certificateType: previewCert.certificateType,
+                    trainingStartDate: previewCert.trainingStartDate,
+                    trainingEndDate: previewCert.trainingEndDate,
+                    duration: previewCert.duration,
+                    issueDate: previewCert.issueDate,
+                    verificationUrl: previewCert.verificationUrl,
+                  }}
+                />
+              </div>
             </div>
           </div>
         </div>

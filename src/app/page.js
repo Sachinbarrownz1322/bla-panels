@@ -24,6 +24,13 @@ export default function PanelsHubPage() {
       color: 'border-purple-600 bg-purple-50 text-purple-700',
     },
     {
+      title: 'HR Certificate Portal',
+      desc: 'Issue, preview, download, and manage official BLA certificates with live theme selection.',
+      href: '/hr',
+      role: 'HR & ADMIN',
+      color: 'border-indigo-600 bg-indigo-50 text-indigo-700',
+    },
+    {
       title: 'Online Assessment Engine',
       desc: 'Fullscreen proctored online examinations with timer, auto-save & instant evaluation.',
       href: '/assessment',
