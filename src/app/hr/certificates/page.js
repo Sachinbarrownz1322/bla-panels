@@ -856,6 +856,7 @@ export default function HRCertificatesPage() {
                   <th className="py-2.5 pr-4">Student</th>
                   <th className="py-2.5 pr-4">Course</th>
                   <th className="py-2.5 pr-4">Type</th>
+                  <th className="py-2.5 pr-4">Issued By</th>
                   <th className="py-2.5 pr-4">Notification</th>
                   <th className="py-2.5 pr-4">Status</th>
                   <th className="py-2.5">Actions</th>
@@ -868,6 +869,18 @@ export default function HRCertificatesPage() {
                     <td className="py-2.5 pr-4 font-medium">{cert.studentName}</td>
                     <td className="py-2.5 pr-4 text-slate-600">{cert.course?.title || cert.courseTitle || '—'}</td>
                     <td className="py-2.5 pr-4 text-xs">{cert.certificateType}</td>
+                    <td className="py-2.5 pr-4 text-xs text-slate-700">
+                      {cert.issuedBy?.name ? (
+                        <span>
+                          {cert.issuedBy.name}{' '}
+                          <span className="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-bold text-slate-600">
+                            {cert.issuedBy.roleName || 'STAFF'}
+                          </span>
+                        </span>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
                     <td className="py-2.5 pr-4 text-xs">
                       <span className="font-semibold">{cert.notificationStatus || 'SENT'}</span>
                       {(cert.notificationStatus === 'FAILED' || cert.emailStatus === 'FAILED') && (
