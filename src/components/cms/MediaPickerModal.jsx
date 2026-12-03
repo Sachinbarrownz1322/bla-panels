@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Upload, Search, CheckCircle2, X } from 'lucide-react';
+import { Upload, Search, CheckCircle2, X, Trash2 } from 'lucide-react';
 import { apiRequest, resolveCmsMediaUrl } from '../../lib/api';
 
 export default function MediaPickerModal({ isOpen, onClose, onSelect }) {
@@ -9,7 +9,23 @@ export default function MediaPickerModal({ isOpen, onClose, onSelect }) {
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [deletingId, setDeletingId] = useState('');
   const [error, setError] = useState('');
+
+  const handleDeleteMedia = async (e, item) => {
+    e.stopPropagation();
+    if (!window.confirm(`Delete "${item.filename}" from Media Library?`)) return;
+    setError('');
+    setDeletingId(item._id);
+    try {
+      await apiRequest(`/cms/media/${item._id}`, { method: 'DELETE' });
+      setItems((prev) => prev.filter((m) => m._id !== item._id));
+    } catch (err) {
+      setError(err.message || 'Failed to delete media');
+    } finally {
+      setDeletingId('');
+    }
+  };
 
   const loadMedia = async (q = search) => {
     setLoading(true);
@@ -132,7 +148,18 @@ export default function MediaPickerModal({ isOpen, onClose, onSelect }) {
                 </div>
                 <div className="p-2 text-[11px]">
                   <p className="font-semibold text-slate-800 truncate">{item.originalName}</p>
-                  <p className="text-slate-400 text-[10px]">Used in {item.usedIn?.length || 0} place(s)</p>
+                  <div className="flex items-center justify-between gap-1">
+                    <p className="text-slate-400 text-[10px]">Used in {item.usedIn?.length || 0} place(s)</p>
+                    <button
+                      type="button"
+                      disabled={deletingId === item._id}
+                      onClick={(e) => handleDeleteMedia(e, item)}
+                      title="Delete from Media Library"
+                      className="p-1 rounded text-rose-500 hover:bg-rose-50 hover:text-rose-700 disabled:opacity-40"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
                 </div>
               </button>
             ))

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   CreditCard,
   CheckCircle2,
@@ -10,14 +10,12 @@ import {
   RefreshCw,
   ShieldCheck,
   Receipt,
-  Info,
+  Calendar,
 } from 'lucide-react';
 import { apiRequest } from '../../../lib/api';
 
 const formatINR = (value) => {
-  if (value === null || value === undefined || Number.isNaN(Number(value))) {
-    return '—';
-  }
+  if (value === null || value === undefined || Number.isNaN(Number(value))) return '—';
   return new Intl.NumberFormat('en-IN', {
     style: 'currency',
     currency: 'INR',
@@ -29,50 +27,21 @@ const formatDate = (value) => {
   if (!value) return '—';
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '—';
-  return date.toLocaleDateString('en-IN', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  });
+  return date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
 };
 
 const STATUS_STYLES = {
-  PAID: {
-    label: 'PAID',
-    className: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    icon: CheckCircle2,
-  },
-  PENDING: {
-    label: 'PENDING',
-    className: 'bg-amber-50 text-amber-700 border-amber-200',
-    icon: Clock,
-  },
-  FAILED: {
-    label: 'FAILED',
-    className: 'bg-red-50 text-red-700 border-red-200',
-    icon: XCircle,
-  },
-  REFUNDED: {
-    label: 'REFUNDED',
-    className: 'bg-slate-100 text-slate-700 border-slate-200',
-    icon: AlertCircle,
-  },
-  CANCELLED: {
-    label: 'CANCELLED',
-    className: 'bg-rose-50 text-rose-700 border-rose-200',
-    icon: XCircle,
-  },
-};
-
-const REFUND_DECISION_BADGES = {
-  RETAIN_BENEFIT: {
-    label: 'RETAIN BENEFIT',
-    className: 'bg-indigo-50 text-[#2E3192] border-indigo-200',
-  },
-  REVERSE_BENEFIT: {
-    label: 'REVERSE BENEFIT',
-    className: 'bg-amber-50 text-amber-800 border-amber-200',
-  },
+  PAID: { label: 'PAID', className: 'bg-emerald-50 text-emerald-700 border-emerald-200', icon: CheckCircle2 },
+  PARTIAL: { label: 'PARTIAL', className: 'bg-blue-50 text-blue-700 border-blue-200', icon: Clock },
+  DUE: { label: 'DUE', className: 'bg-amber-50 text-amber-700 border-amber-200', icon: AlertCircle },
+  UPCOMING: { label: 'UPCOMING', className: 'bg-slate-50 text-slate-700 border-slate-200', icon: Calendar },
+  OVERDUE: { label: 'OVERDUE', className: 'bg-red-50 text-red-700 border-red-200', icon: XCircle },
+  PENDING: { label: 'PENDING', className: 'bg-amber-50 text-amber-700 border-amber-200', icon: Clock },
+  FAILED: { label: 'FAILED', className: 'bg-red-50 text-red-700 border-red-200', icon: XCircle },
+  REFUNDED: { label: 'REFUNDED', className: 'bg-slate-100 text-slate-700 border-slate-200', icon: AlertCircle },
+  CANCELLED: { label: 'CANCELLED', className: 'bg-rose-50 text-rose-700 border-rose-200', icon: XCircle },
+  ACTIVE: { label: 'ACTIVE', className: 'bg-emerald-50 text-emerald-700 border-emerald-200', icon: CheckCircle2 },
+  COMPLETED: { label: 'COMPLETED', className: 'bg-indigo-50 text-[#2E3192] border-indigo-200', icon: CheckCircle2 },
 };
 
 function StatusBadge({ status }) {
@@ -80,393 +49,411 @@ function StatusBadge({ status }) {
   const cfg = STATUS_STYLES[normalized] || STATUS_STYLES.PENDING;
   const Icon = cfg.icon;
   return (
-    <span
-      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${cfg.className}`}
-    >
-      <Icon className="w-3.5 h-3.5" aria-hidden="true" />
+    <span className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs font-medium ${cfg.className}`}>
+      <Icon className="h-3.5 w-3.5" />
       {cfg.label}
     </span>
   );
 }
 
-function RefundDecisionBadge({ decision, reason }) {
-  if (!decision || decision === 'NONE') {
-    return <span className="text-xs text-slate-400">—</span>;
-  }
-  const cfg = REFUND_DECISION_BADGES[decision];
-  return (
-    <div className="space-y-1">
-      <span
-        className={`inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-bold border ${
-          cfg ? cfg.className : 'bg-slate-100 text-slate-700 border-slate-200'
-        }`}
-      >
-        {cfg ? cfg.label : decision}
-      </span>
-      {reason && (
-        <p className="text-[11px] text-slate-500 leading-snug max-w-[200px]">
-          {reason}
-        </p>
-      )}
-    </div>
-  );
+function loadRazorpayScript() {
+  return new Promise((resolve) => {
+    if (typeof window !== 'undefined' && window.Razorpay) {
+      resolve(true);
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
+    script.onload = () => resolve(true);
+    script.onerror = () => resolve(false);
+    document.body.appendChild(script);
+  });
 }
 
 export default function StudentFeesPage() {
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
+  const [enrollments, setEnrollments] = useState([]);
+  const [selectedId, setSelectedId] = useState('');
+  const [summary, setSummary] = useState(null);
+  const [installments, setInstallments] = useState([]);
+  const [history, setHistory] = useState([]);
+  const [studentInfo, setStudentInfo] = useState(null);
 
-  const fetchFees = useCallback(async () => {
+  const [loading, setLoading] = useState(true);
+  const [summaryLoading, setSummaryLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [payState, setPayState] = useState({ busy: false, message: '', error: '' });
+  const [customAmount, setCustomAmount] = useState('');
+
+  const loadBaseData = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const res = await apiRequest('/fees/me');
-      setData(res);
+      const [enrRes, meRes] = await Promise.all([
+        apiRequest('/fees/enrollments'),
+        apiRequest('/fees/me'),
+      ]);
+      const items = enrRes?.items || [];
+      setEnrollments(items);
+      setHistory(meRes?.history || []);
+      setStudentInfo(meRes?.student || null);
+      if (items.length > 0) {
+        setSelectedId((prev) => (prev && items.some((i) => String(i.id) === String(prev)) ? prev : String(items[0].id)));
+      } else {
+        setSelectedId('');
+        setSummary(null);
+        setInstallments([]);
+      }
     } catch (err) {
-      setError(err.message || 'Unable to load your fee history.');
+      setError(err?.message || 'Failed to load your fee details.');
     } finally {
       setLoading(false);
     }
   }, []);
 
+  const loadSummary = useCallback(async (enrollmentId) => {
+    if (!enrollmentId) return;
+    setSummaryLoading(true);
+    try {
+      const res = await apiRequest(`/fees/enrollments/${enrollmentId}/summary`);
+      setSummary(res?.summary || null);
+      setInstallments(res?.installments || []);
+      if (res?.summary?.outstandingBalance > 0) {
+        setCustomAmount(String(res.summary.outstandingBalance));
+      } else {
+        setCustomAmount('');
+      }
+    } catch (err) {
+      setError(err?.message || 'Failed to load enrollment summary.');
+    } finally {
+      setSummaryLoading(false);
+    }
+  }, []);
+
   useEffect(() => {
-    fetchFees();
-  }, [fetchFees]);
+    loadBaseData();
+  }, [loadBaseData]);
 
-  const student = data?.student || null;
-  const history = useMemo(() => data?.history || [], [data]);
+  useEffect(() => {
+    if (selectedId) loadSummary(selectedId);
+  }, [selectedId, loadSummary]);
 
-  const totalPaid = useMemo(() => {
-    return history
-      .filter((entry) => String(entry.status).toUpperCase() === 'PAID')
-      .reduce((sum, entry) => sum + Number(entry.amountPaid || 0), 0);
-  }, [history]);
+  const handlePayNow = async ({ installmentId = null, amount }) => {
+    if (payState.busy || !selectedId) return;
+    const numAmount = Number(amount);
+    if (!Number.isFinite(numAmount) || numAmount <= 0) {
+      setPayState({ busy: false, message: '', error: 'Please enter a valid positive payment amount.' });
+      return;
+    }
+    if (summary && numAmount > summary.outstandingBalance) {
+      setPayState({ busy: false, message: '', error: `Amount cannot exceed outstanding balance (${formatINR(summary.outstandingBalance)}).` });
+      return;
+    }
 
-  const regFeePaid = Boolean(student?.registrationFeePaid);
+    setPayState({ busy: true, message: '', error: '' });
+    try {
+      const loaded = await loadRazorpayScript();
+      if (!loaded) {
+        setPayState({ busy: false, message: '', error: 'Unable to load Razorpay Checkout. Please check your connection and retry.' });
+        return;
+      }
+
+      const orderRes = await apiRequest('/fees/payments/razorpay/order', {
+        method: 'POST',
+        body: JSON.stringify({
+          enrollmentFeeId: selectedId,
+          installmentId: installmentId || undefined,
+          amount: numAmount,
+        }),
+      });
+
+      const rzp = new window.Razorpay({
+        key: orderRes.keyId,
+        amount: orderRes.order.amount,
+        currency: orderRes.order.currency || 'INR',
+        name: 'BLA',
+        description: summary?.enrollmentFee?.courseTitle || 'Course Fee Payment',
+        order_id: orderRes.order.id,
+        prefill: {
+          name: studentInfo?.name || '',
+          email: studentInfo?.email || '',
+        },
+        handler: async (response) => {
+          try {
+            await apiRequest('/fees/payments/razorpay/verify', {
+              method: 'POST',
+              body: JSON.stringify({
+                enrollmentFeeId: selectedId,
+                installmentId: installmentId || undefined,
+                razorpayOrderId: response.razorpay_order_id,
+                razorpayPaymentId: response.razorpay_payment_id,
+                razorpaySignature: response.razorpay_signature,
+              }),
+            });
+            setPayState({ busy: false, message: 'Payment verified and recorded successfully.', error: '' });
+            await Promise.all([loadBaseData(), loadSummary(selectedId)]);
+          } catch (verifyErr) {
+            setPayState({ busy: false, message: '', error: verifyErr?.message || 'Payment verification failed.' });
+          }
+        },
+        modal: {
+          ondismiss: () => {
+            setPayState((prev) => (prev.busy ? { busy: false, message: '', error: 'Payment checkout was cancelled.' } : prev));
+          },
+        },
+      });
+
+      rzp.on('payment.failed', (resp) => {
+        setPayState({
+          busy: false,
+          message: '',
+          error: resp?.error?.description || 'Payment failed at gateway.',
+        });
+      });
+      rzp.open();
+    } catch (err) {
+      setPayState({ busy: false, message: '', error: err?.message || 'Unable to initiate payment.' });
+    }
+  };
 
   if (loading) {
     return (
-      <div className="p-6 sm:p-8 space-y-6" aria-busy="true" aria-label="Loading fees and payment history">
-        <div className="h-28 rounded-2xl bg-slate-200/80 animate-pulse" />
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="h-24 rounded-2xl bg-slate-200/70 animate-pulse" />
+      <div className="space-y-4 p-6">
+        <div className="h-8 w-56 animate-pulse rounded bg-slate-200" />
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
+          {[1, 2, 3, 4].map((k) => (
+            <div key={k} className="h-24 animate-pulse rounded-xl bg-slate-100" />
           ))}
         </div>
-        <div className="h-64 rounded-2xl bg-slate-200/70 animate-pulse" />
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="p-6 sm:p-8">
-        <div className="bg-red-50 border border-red-200 rounded-2xl p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <AlertCircle className="w-5 h-5 text-red-600 mt-0.5 shrink-0" />
-            <div>
-              <h2 className="text-sm font-bold text-red-900">
-                Could not load Fees &amp; Payment History
-              </h2>
-              <p className="text-xs text-red-700 mt-1">{error}</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={fetchFees}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors cursor-pointer shrink-0"
-          >
-            <RefreshCw className="w-3.5 h-3.5" />
-            Retry
-          </button>
-        </div>
+        <div className="h-64 animate-pulse rounded-xl bg-slate-100" />
       </div>
     );
   }
 
   return (
-    <div className="p-6 sm:p-8 space-y-6">
-      {/* Header Banner */}
-      <div className="bg-gradient-to-r from-[#2E3192] to-[#0071BC] rounded-2xl p-6 text-white shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="space-y-6 p-4 md:p-6">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-wider text-sky-200">
-            Student Fee Ledger
-          </p>
-          <h1 className="text-2xl font-extrabold tracking-tight mt-0.5">
-            Fees &amp; Payment History
-          </h1>
-          <p className="text-sky-100 text-xs mt-1">
-            View your lifetime one-time registration fee status and course-wise payment records.
-          </p>
+          <h1 className="text-2xl font-bold text-slate-900">My Fees &amp; Installments</h1>
+          <p className="text-sm text-slate-600">View your enrollment fee summary, installment schedule, and payment history.</p>
         </div>
-        <div className="px-4 py-2.5 bg-white/15 backdrop-blur-sm border border-white/25 rounded-xl">
-          <span className="text-[10px] font-bold text-sky-200 block uppercase">
-            Registration Fee Status
-          </span>
-          <span className="text-sm font-extrabold text-white">
-            {regFeePaid ? 'PAID (LIFETIME)' : 'NOT PAID'}
-          </span>
-        </div>
-      </div>
-
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-        <div className="bg-indigo-100/80 backdrop-blur-sm p-5 rounded-2xl shadow-[0_4px_18px_rgba(46,49,146,0.08)] flex items-start justify-between">
-          <div>
-            <p className="text-xs font-semibold text-slate-700">Total Amount Paid</p>
-            <p className="text-2xl font-extrabold text-[#2E3192] mt-2">
-              {formatINR(totalPaid)}
-            </p>
-            <p className="text-[11px] text-slate-600 mt-1">Verified PAID entries</p>
-          </div>
-          <div className="w-10 h-10 rounded-xl bg-indigo-200/70 text-[#2E3192] flex items-center justify-center">
-            <CreditCard className="w-5 h-5" />
-          </div>
-        </div>
-
-        <div className="bg-sky-100/80 backdrop-blur-sm p-5 rounded-2xl shadow-[0_4px_18px_rgba(46,49,146,0.08)] flex items-start justify-between">
-          <div>
-            <p className="text-xs font-semibold text-slate-700">Registration Fee</p>
-            <p className="text-2xl font-extrabold text-[#2E3192] mt-2">
-              {student?.registrationFeeAmount
-                ? formatINR(student.registrationFeeAmount)
-                : '—'}
-            </p>
-            <p className="text-[11px] text-slate-600 mt-1">One-time lifetime fee</p>
-          </div>
-          <div className="w-10 h-10 rounded-xl bg-sky-200/70 text-[#0071BC] flex items-center justify-center">
-            <ShieldCheck className="w-5 h-5" />
-          </div>
-        </div>
-
-        <div
-          className={`${
-            regFeePaid ? 'bg-emerald-100/80' : 'bg-amber-100/80'
-          } backdrop-blur-sm p-5 rounded-2xl shadow-[0_4px_18px_rgba(46,49,146,0.08)] flex items-start justify-between`}
+        <button
+          type="button"
+          onClick={loadBaseData}
+          className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
         >
-          <div>
-            <p className="text-xs font-semibold text-slate-700">Registration Status</p>
-            <p
-              className={`text-xl font-extrabold mt-2 ${
-                regFeePaid ? 'text-emerald-800' : 'text-amber-800'
-              }`}
-            >
-              {regFeePaid ? 'PAID' : 'NOT PAID'}
-            </p>
-            <p className="text-[11px] text-slate-600 mt-1">
-              {regFeePaid && student?.registrationFeePaidAt
-                ? `Paid on ${formatDate(student.registrationFeePaidAt)}`
-                : 'Charged on first enrollment'}
-            </p>
-          </div>
-          <div
-            className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-              regFeePaid
-                ? 'bg-emerald-200/70 text-emerald-700'
-                : 'bg-amber-200/70 text-amber-700'
-            }`}
-          >
-            {regFeePaid ? (
-              <CheckCircle2 className="w-5 h-5" />
-            ) : (
-              <Clock className="w-5 h-5" />
-            )}
-          </div>
-        </div>
-
-        <div className="bg-purple-100/80 backdrop-blur-sm p-5 rounded-2xl shadow-[0_4px_18px_rgba(46,49,146,0.08)] flex items-start justify-between">
-          <div>
-            <p className="text-xs font-semibold text-slate-700">Payment Records</p>
-            <p className="text-2xl font-extrabold text-[#2E3192] mt-2">
-              {history.length}
-            </p>
-            <p className="text-[11px] text-slate-600 mt-1">Course ledger entries</p>
-          </div>
-          <div className="w-10 h-10 rounded-xl bg-purple-200/70 text-purple-700 flex items-center justify-center">
-            <Receipt className="w-5 h-5" />
-          </div>
-        </div>
+          <RefreshCw className="h-4 w-4" />
+          Refresh
+        </button>
       </div>
 
-      {/* One-Time Registration Fee Policy Explanation */}
-      <div className="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm">
-        <div className="flex items-start gap-3">
-          <div className="w-9 h-9 rounded-xl bg-indigo-50 text-[#2E3192] flex items-center justify-center shrink-0">
-            <Info className="w-5 h-5" />
-          </div>
-          <div className="space-y-1.5">
-            <h2 className="text-sm font-bold text-slate-900">
-              One-Time Registration Fee Policy
-            </h2>
-            <ul className="text-xs text-slate-600 space-y-1 list-disc list-inside">
-              <li>
-                The registration fee is charged{' '}
-                <span className="font-semibold text-slate-800">
-                  only once per student for their lifetime
-                </span>
-                .
-              </li>
-              <li>
-                Once successfully paid, subsequent course enrollments do not include the registration fee again.
-              </li>
-              <li>
-                Refund or cancellation benefit decisions (such as{' '}
-                <span className="font-mono text-[11px]">RETAIN_BENEFIT</span> or{' '}
-                <span className="font-mono text-[11px]">REVERSE_BENEFIT</span>) are controlled by authorized Admins. Students can view these decisions here but cannot modify them.
-              </li>
-            </ul>
-          </div>
+      {error && (
+        <div className="flex items-center justify-between rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          <span>{error}</span>
+          <button type="button" onClick={loadBaseData} className="font-semibold underline">
+            Retry
+          </button>
         </div>
-      </div>
+      )}
 
-      {/* Course-wise Payment History */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-        <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between">
-          <div>
-            <h2 className="text-base font-bold text-slate-900">
-              Course-wise Payment History
-            </h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Each course transaction is listed separately as recorded in your Fee Ledger.
-            </p>
-          </div>
+      {payState.error && (
+        <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{payState.error}</div>
+      )}
+      {payState.message && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700">{payState.message}</div>
+      )}
+
+      {enrollments.length === 0 ? (
+        <div className="rounded-xl border border-slate-200 bg-white p-10 text-center">
+          <Receipt className="mx-auto mb-3 h-10 w-10 text-slate-400" />
+          <h2 className="text-lg font-semibold text-slate-800">No Course Enrollments Found</h2>
+          <p className="mt-1 text-sm text-slate-500">Your enrollment fee snapshots will appear here once your batch allotment is confirmed.</p>
         </div>
-
-        {history.length === 0 ? (
-          <div className="p-10 text-center">
-            <div className="w-12 h-12 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto mb-3">
-              <Receipt className="w-6 h-6" />
-            </div>
-            <h3 className="text-sm font-bold text-slate-800">
-              No payment records yet
-            </h3>
-            <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-              Your course fee transactions will appear here once recorded by the administration.
-            </p>
+      ) : (
+        <>
+          {/* Enrollment Selector */}
+          <div className="flex flex-wrap gap-3">
+            {enrollments.map((enr) => {
+              const active = String(enr.id) === String(selectedId);
+              return (
+                <button
+                  key={enr.id}
+                  type="button"
+                  onClick={() => setSelectedId(String(enr.id))}
+                  className={`rounded-xl border p-3 text-left transition ${
+                    active ? 'border-[#2E3192] bg-indigo-50/50 ring-1 ring-[#2E3192]' : 'border-slate-200 bg-white hover:bg-slate-50'
+                  }`}
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="font-semibold text-slate-900">{enr.courseTitle}</span>
+                    <StatusBadge status={enr.status} />
+                  </div>
+                  <div className="mt-1 text-xs text-slate-500">
+                    {enr.enrollmentCode} • Outstanding: <span className="font-semibold text-slate-800">{formatINR(enr.outstandingBalance)}</span>
+                  </div>
+                </button>
+              );
+            })}
           </div>
-        ) : (
-          <>
-            {/* Desktop Table */}
-            <div className="hidden md:block overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                    <th className="py-3.5 px-5">Course</th>
-                    <th className="py-3.5 px-4">Fee Breakdown</th>
-                    <th className="py-3.5 px-4">Total Payable</th>
-                    <th className="py-3.5 px-4">Amount Paid</th>
-                    <th className="py-3.5 px-4">Status</th>
-                    <th className="py-3.5 px-4">Date &amp; Mode</th>
-                    <th className="py-3.5 px-4">Transaction Ref</th>
-                    <th className="py-3.5 px-5">Refund / Decision</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 text-sm">
-                  {history.map((entry) => (
-                    <tr key={entry._id} className="hover:bg-slate-50/70 transition-colors">
-                      <td className="py-4 px-5 font-semibold text-slate-900">
-                        {entry.courseTitle || 'Course'}
-                      </td>
-                      <td className="py-4 px-4 text-xs text-slate-600 space-y-0.5">
-                        <div>Course: {formatINR(entry.courseFee)}</div>
-                        <div>Reg. Fee: {formatINR(entry.registrationFee)}</div>
-                      </td>
-                      <td className="py-4 px-4 font-semibold text-slate-800">
-                        {formatINR(entry.totalPayable)}
-                      </td>
-                      <td className="py-4 px-4 font-bold text-[#2E3192]">
-                        {formatINR(entry.amountPaid)}
-                      </td>
-                      <td className="py-4 px-4">
-                        <StatusBadge status={entry.status} />
-                      </td>
-                      <td className="py-4 px-4 text-xs text-slate-600">
-                        <div className="font-medium text-slate-800">
-                          {formatDate(entry.paidAt || entry.createdAt)}
-                        </div>
-                        <div className="text-[11px] text-slate-400">
-                          {entry.paymentMode || '—'}
-                        </div>
-                      </td>
-                      <td className="py-4 px-4 font-mono text-xs text-slate-700">
-                        {entry.transactionRef || '—'}
-                      </td>
-                      <td className="py-4 px-5">
-                        <RefundDecisionBadge
-                          decision={entry.refundDecision}
-                          reason={entry.refundReason}
-                        />
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
 
-            {/* Mobile Cards */}
-            <div className="md:hidden divide-y divide-slate-200">
-              {history.map((entry) => (
-                <div key={entry._id} className="p-4 space-y-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h3 className="text-sm font-bold text-slate-900">
-                        {entry.courseTitle || 'Course'}
-                      </h3>
-                      <p className="text-xs text-slate-500 mt-0.5">
-                        {formatDate(entry.paidAt || entry.createdAt)} •{' '}
-                        {entry.paymentMode || '—'}
-                      </p>
-                    </div>
-                    <StatusBadge status={entry.status} />
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2 text-xs bg-slate-50 rounded-xl p-3 border border-slate-100">
-                    <div>
-                      <span className="text-slate-400 block">Course Fee</span>
-                      <span className="font-semibold text-slate-700">
-                        {formatINR(entry.courseFee)}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-slate-400 block">Registration Fee</span>
-                      <span className="font-semibold text-slate-700">
-                        {formatINR(entry.registrationFee)}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-slate-400 block">Total Payable</span>
-                      <span className="font-semibold text-slate-800">
-                        {formatINR(entry.totalPayable)}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-slate-400 block">Amount Paid</span>
-                      <span className="font-bold text-[#2E3192]">
-                        {formatINR(entry.amountPaid)}
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center justify-between text-xs pt-1">
-                    <span className="text-slate-500">Ref:</span>
-                    <span className="font-mono text-slate-700">
-                      {entry.transactionRef || '—'}
-                    </span>
-                  </div>
-
-                  {entry.refundDecision && entry.refundDecision !== 'NONE' && (
-                    <div className="pt-1 border-t border-slate-100">
-                      <RefundDecisionBadge
-                        decision={entry.refundDecision}
-                        reason={entry.refundReason}
-                      />
-                    </div>
-                  )}
-                </div>
+          {/* Summary Cards */}
+          {summaryLoading ? (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
+              {[1, 2, 3, 4].map((k) => (
+                <div key={k} className="h-24 animate-pulse rounded-xl bg-slate-100" />
               ))}
             </div>
-          </>
+          ) : summary ? (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="rounded-xl border border-slate-200 bg-white p-4">
+                <p className="text-xs font-medium text-slate-500">Original Snapshot Payable</p>
+                <p className="mt-1 text-2xl font-bold text-slate-900">{formatINR(summary.originalTotalPayable)}</p>
+                <p className="mt-1 text-xs text-slate-500">Approved Discounts: {formatINR(summary.approvedDiscounts)}</p>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-white p-4">
+                <p className="text-xs font-medium text-slate-500">Net Payable</p>
+                <p className="mt-1 text-2xl font-bold text-slate-900">{formatINR(summary.netPayable)}</p>
+                <p className="mt-1 text-xs text-slate-500">Late Fees: {formatINR(summary.approvedLateFees)}</p>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-white p-4">
+                <p className="text-xs font-medium text-slate-500">Total Paid (Verified)</p>
+                <p className="mt-1 text-2xl font-bold text-emerald-700">{formatINR(summary.totalSuccessfulPayments)}</p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Reg. Fee: {studentInfo?.registrationFeePaid ? 'Paid' : 'Pending'}
+                </p>
+              </div>
+              <div className="rounded-xl border border-slate-200 bg-white p-4">
+                <p className="text-xs font-medium text-slate-500">Outstanding Balance</p>
+                <p className="mt-1 text-2xl font-bold text-[#2E3192]">{formatINR(summary.outstandingBalance)}</p>
+                {summary.unallocatedCredit > 0 && (
+                  <p className="mt-1 text-xs text-indigo-600">Unallocated Credit: {formatINR(summary.unallocatedCredit)}</p>
+                )}
+              </div>
+            </div>
+          ) : null}
+
+          {/* Quick Payment Box */}
+          {summary && summary.outstandingBalance > 0 && summary.enrollmentFee?.status === 'ACTIVE' && (
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-indigo-200 bg-indigo-50/40 p-4">
+              <div className="flex items-center gap-3">
+                <ShieldCheck className="h-6 w-6 text-[#2E3192]" />
+                <div>
+                  <h3 className="text-sm font-semibold text-slate-900">Pay Course Fee Online</h3>
+                  <p className="text-xs text-slate-600">Payments are verified server-side via Razorpay before updating your balance.</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min="1"
+                  max={summary.outstandingBalance}
+                  value={customAmount}
+                  onChange={(e) => setCustomAmount(e.target.value)}
+                  aria-label="Payment amount"
+                  className="w-36 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+                />
+                <button
+                  type="button"
+                  disabled={payState.busy}
+                  onClick={() => handlePayNow({ amount: customAmount })}
+                  className="inline-flex items-center gap-2 rounded-lg bg-[#2E3192] px-4 py-2 text-sm font-semibold text-white hover:bg-[#23267a] disabled:opacity-50"
+                >
+                  <CreditCard className="h-4 w-4" />
+                  {payState.busy ? 'Processing...' : 'Pay Now'}
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* Installment Schedule */}
+          <div className="rounded-xl border border-slate-200 bg-white">
+            <div className="border-b border-slate-200 px-4 py-3">
+              <h2 className="text-base font-semibold text-slate-900">Installment Schedule</h2>
+            </div>
+            {installments.length === 0 ? (
+              <p className="p-6 text-sm text-slate-500">No installment schedule has been created for this enrollment.</p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left text-sm">
+                  <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+                    <tr>
+                      <th className="px-4 py-3">#</th>
+                      <th className="px-4 py-3">Due Date</th>
+                      <th className="px-4 py-3">Amount Due</th>
+                      <th className="px-4 py-3">Paid</th>
+                      <th className="px-4 py-3">Remaining</th>
+                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {installments.map((inst) => {
+                      const remaining = Math.max(0, Number(inst.amountDue || 0) - Number(inst.amountPaid || 0));
+                      const canPay = remaining > 0 && !['PAID', 'CANCELLED'].includes(inst.status) && summary?.enrollmentFee?.status === 'ACTIVE';
+                      return (
+                        <tr key={inst._id}>
+                          <td className="px-4 py-3 font-medium text-slate-900">#{inst.installmentNumber}</td>
+                          <td className="px-4 py-3 text-slate-600">{formatDate(inst.dueDate)}</td>
+                          <td className="px-4 py-3 font-medium text-slate-900">{formatINR(inst.amountDue)}</td>
+                          <td className="px-4 py-3 text-emerald-700">{formatINR(inst.amountPaid)}</td>
+                          <td className="px-4 py-3 text-slate-700">{formatINR(remaining)}</td>
+                          <td className="px-4 py-3"><StatusBadge status={inst.status} /></td>
+                          <td className="px-4 py-3 text-right">
+                            {canPay && (
+                              <button
+                                type="button"
+                                disabled={payState.busy}
+                                onClick={() => handlePayNow({ installmentId: inst._id, amount: remaining })}
+                                className="rounded-lg bg-[#2E3192] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#23267a] disabled:opacity-50"
+                              >
+                                Pay {formatINR(remaining)}
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </>
+      )}
+
+      {/* Payment History */}
+      <div className="rounded-xl border border-slate-200 bg-white">
+        <div className="border-b border-slate-200 px-4 py-3">
+          <h2 className="text-base font-semibold text-slate-900">Payment History</h2>
+        </div>
+        {history.length === 0 ? (
+          <p className="p-6 text-sm text-slate-500">No payment transactions recorded yet.</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+                <tr>
+                  <th className="px-4 py-3">Date</th>
+                  <th className="px-4 py-3">Course</th>
+                  <th className="px-4 py-3">Reference</th>
+                  <th className="px-4 py-3">Mode</th>
+                  <th className="px-4 py-3">Amount</th>
+                  <th className="px-4 py-3">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {history.map((row) => (
+                  <tr key={row._id}>
+                    <td className="px-4 py-3 text-slate-600">{formatDate(row.createdAt)}</td>
+                    <td className="px-4 py-3 font-medium text-slate-900">{row.courseTitle || '—'}</td>
+                    <td className="px-4 py-3 font-mono text-xs text-slate-600">{row.transactionRef}</td>
+                    <td className="px-4 py-3 text-slate-600">{row.paymentMode}</td>
+                    <td className="px-4 py-3 font-semibold text-slate-900">{formatINR(row.amountPaid)}</td>
+                    <td className="px-4 py-3"><StatusBadge status={row.status} /></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </div>
     </div>
