@@ -95,10 +95,7 @@ export default function AdminAuditLogsPage() {
           />
         </div>
         <div className="flex flex-wrap gap-1.5 text-xs">
-          {(me?.roleName === 'SUPER_ADMIN'
-            ? ['ALL', 'SUPER_ADMIN', 'ADMIN', 'TRAINER', 'STUDENT', 'ANONYMOUS']
-            : ['ALL', 'ADMIN', 'TRAINER', 'STUDENT', 'ANONYMOUS']
-          ).map((r) => (
+          {['ALL', 'ADMIN', 'HR', 'TRAINER', 'STUDENT', 'ANONYMOUS'].map((r) => (
             <button
               key={r}
               type="button"
