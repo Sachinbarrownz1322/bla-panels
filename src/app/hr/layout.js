@@ -1,13 +1,16 @@
 'use client';
 
 import React from 'react';
-import { LayoutDashboard, Award, CreditCard } from 'lucide-react';
+import { LayoutDashboard, Award, CreditCard, Settings, UserCheck } from 'lucide-react';
 import PortalShell from '../../components/shared/PortalShell';
 
 const HR_NAV = [
   { label: 'HR Dashboard', href: '/hr', icon: <LayoutDashboard className="w-4 h-4" /> },
+  { label: 'OTR Verification', href: '/hr/otr', icon: <UserCheck className="w-4 h-4" /> },
   { label: 'Fees & Payments', href: '/hr/fees', icon: <CreditCard className="w-4 h-4" /> },
+  { label: 'Support Tickets', href: '/hr/support-tickets', icon: <UserCheck className="w-4 h-4" /> },
   { label: 'Certificates', href: '/hr/certificates', icon: <Award className="w-4 h-4" /> },
+  { label: 'Account Settings', href: '/hr/settings', icon: <Settings className="w-4 h-4" /> },
 ];
 
 export default function HRLayout({ children }) {

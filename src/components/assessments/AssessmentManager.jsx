@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Plus, Trash2, Eye, HelpCircle, CheckCircle2, Clock, AlertTriangle, X, LayoutGrid, List, Search, Pencil } from 'lucide-react';
-import { apiRequest } from '../../lib/api';
+import { Plus, Trash2, Eye, HelpCircle, CheckCircle2, Clock, AlertTriangle, X, LayoutGrid, List, Search, Pencil, Link2, Copy, Power } from 'lucide-react';
+import { apiRequest, PANELS_BASE_URL } from '../../lib/api';
 import BrandLoader from '../shared/BrandLoader';
 
 const STATUS_BADGE = {
@@ -22,7 +22,14 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [editingAssessment, setEditingAssessment] = useState(null);
-  const [editForm, setEditForm] = useState({ title: '', durationMinutes: 30, passingPercentage: 60, totalMarks: 20 });
+  const [editForm, setEditForm] = useState({
+    title: '',
+    durationMinutes: 30,
+    passingPercentage: 60,
+    totalMarks: 20,
+    startTime: '',
+    endTime: '',
+  });
   const [deletingAssessment, setDeletingAssessment] = useState(null);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -41,11 +48,14 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
     description: '',
     negativeAllowed: false,
     negativePenalty: 0.25,
+    startTime: '',
+    endTime: '',
   });
 
   // Question modal
   const [activeAssessment, setActiveAssessment] = useState(null);
   const [questions, setQuestions] = useState([]);
+  const [editingQuestion, setEditingQuestion] = useState(null);
   const [qForm, setQForm] = useState({
     questionText: '',
     codeSnippet: '',
@@ -61,6 +71,8 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
 
   // Submissions modal
   const [submissionsModal, setSubmissionsModal] = useState(null);
+  const [shareModal, setShareModal] = useState(null);
+  const [availabilityConfirm, setAvailabilityConfirm] = useState(null);
 
   const loadData = async () => {
     setLoading(true);
@@ -89,6 +101,8 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
     setError('');
     setMessage('');
     try {
+      const selectedCourse = courses.find((course) => String(course._id) === String(form.courseId));
+      const selectedBatch = batches.find((batch) => String(batch._id) === String(form.batchId));
       await apiRequest('/assessments', {
         method: 'POST',
         body: JSON.stringify({
@@ -96,6 +110,8 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
           code: form.code,
           courseId: form.courseId,
           batchId: form.batchId || null,
+          courseName: selectedCourse?.title || '',
+          batchName: selectedBatch?.name || '',
           durationMinutes: Number(form.durationMinutes),
           totalMarks: Number(form.totalMarks),
           passingPercentage: Number(form.passingPercentage),
@@ -105,6 +121,8 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
             isAllowed: form.negativeAllowed,
             penalty: form.negativeAllowed ? Number(form.negativePenalty) : 0,
           },
+          startTime: form.startTime ? new Date(form.startTime).toISOString() : null,
+          endTime: form.endTime ? new Date(form.endTime).toISOString() : null,
         }),
       });
       setShowCreate(false);
@@ -120,6 +138,8 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
         description: '',
         negativeAllowed: false,
         negativePenalty: 0.25,
+        startTime: '',
+        endTime: '',
       });
       setMessage('Assessment created successfully');
       loadData();
@@ -198,6 +218,43 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
     }
   };
 
+  const handleSaveQuestion = async (e) => {
+    e.preventEvent?.();
+    e.preventDefault();
+    if (!activeAssessment) return;
+
+    if (editingQuestion) {
+      try {
+        await apiRequest(`/assessments/${activeAssessment._id}/questions/${editingQuestion._id}`, {
+          method: 'PATCH',
+          body: JSON.stringify({
+            questionText: qForm.questionText,
+            codeSnippet: qForm.codeSnippet,
+            options: [
+              { optionKey: 'A', optionText: qForm.optA },
+              { optionKey: 'B', optionText: qForm.optB },
+              { optionKey: 'C', optionText: qForm.optC },
+              { optionKey: 'D', optionText: qForm.optD },
+            ],
+            correctOption: qForm.correctOption,
+            marks: Number(qForm.marks),
+            difficulty: qForm.difficulty,
+            explanation: qForm.explanation,
+          }),
+        });
+        setEditingQuestion(null);
+        setMessage('Question updated successfully');
+        await openQuestions(activeAssessment);
+        loadData();
+      } catch (err) {
+        setError(err.message);
+      }
+      return;
+    }
+
+    await handleAddQuestion(e);
+  };
+
   const handleDeleteQuestion = async (questionId) => {
     if (!activeAssessment) return;
     try {
@@ -218,6 +275,55 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
       setSubmissionsModal(res);
     } catch (err) {
       setError(err.message);
+    }
+  };
+
+  const handleGenerateShareLink = async (assessment) => {
+    setError('');
+    try {
+      const res = await apiRequest(`/assessments/${assessment._id}/share-link`, { method: 'POST' });
+      const url = `${PANELS_BASE_URL}/assessment/share/${res.token}`;
+      setShareModal({ assessment, url, token: res.token });
+      setMessage(res.message || 'Secure share link generated');
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const handleCopyShareLink = async () => {
+    if (!shareModal?.url) return;
+    try {
+      await navigator.clipboard.writeText(shareModal.url);
+      setMessage('Share link copied to clipboard');
+    } catch {
+      setError('Could not copy automatically. Select and copy the link manually.');
+    }
+  };
+
+  const handleRevokeShareLink = async (assessment) => {
+    setError('');
+    try {
+      const res = await apiRequest(`/assessments/${assessment._id}/share-link`, { method: 'DELETE' });
+      setShareModal(null);
+      setMessage(res.message || 'Share link revoked');
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
+  const handleAvailabilityChange = async (assessment, isEnabled) => {
+    setError('');
+    try {
+      const res = await apiRequest(`/assessments/${assessment._id}/availability`, {
+        method: 'PATCH',
+        body: JSON.stringify({ isEnabled }),
+      });
+      setAvailabilityConfirm(null);
+      setMessage(res.message || 'Assessment availability updated');
+      await loadData();
+    } catch (err) {
+      setError(err.message);
+      setAvailabilityConfirm(null);
     }
   };
 
@@ -370,6 +476,13 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
                           <option value="COMPLETED">COMPLETED</option>
                           <option value="ARCHIVED">ARCHIVED</option>
                         </select>
+                        {role !== 'TRAINER' && (
+                          <span className={`ml-2 inline-flex rounded-full px-2 py-1 text-[10px] font-bold ${
+                            a.isEnabled !== false ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
+                          }`}>
+                            {a.isEnabled !== false ? 'ENABLED' : 'DISABLED'}
+                          </span>
+                        )}
                       </td>
                       <td className="p-3.5">
                         <div className="flex gap-1.5">
@@ -379,6 +492,28 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
                           <button onClick={() => openSubmissions(a)} className="px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold hover:bg-slate-200 inline-flex items-center gap-1">
                             <Eye className="w-3.5 h-3.5" /> Results
                           </button>
+                          {role !== 'TRAINER' && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleGenerateShareLink(a)}
+                                className="px-2.5 py-1 rounded-lg bg-sky-50 text-[#0071BC] font-semibold hover:bg-sky-100"
+                                title="Generate secure share link"
+                              >
+                                <Link2 className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setAvailabilityConfirm(a)}
+                                className={`px-2.5 py-1 rounded-lg font-semibold ${
+                                  a.isEnabled !== false ? 'bg-rose-50 text-rose-700 hover:bg-rose-100' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                                }`}
+                                title={a.isEnabled !== false ? 'Disable assessment' : 'Enable assessment'}
+                              >
+                                <Power className="w-3.5 h-3.5" />
+                              </button>
+                            </>
+                          )}
                           <button
                             onClick={() => {
                               setEditingAssessment(a);
@@ -387,6 +522,8 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
                                 durationMinutes: a.durationMinutes || 30,
                                 passingPercentage: a.passingPercentage || 60,
                                 totalMarks: a.totalMarks || 20,
+                                startTime: a.startTime ? new Date(a.startTime).toISOString().slice(0, 16) : '',
+                                endTime: a.endTime ? new Date(a.endTime).toISOString().slice(0, 16) : '',
                               });
                             }}
                             className="px-2.5 py-1 rounded-lg bg-sky-50 text-[#0071BC] font-semibold hover:bg-sky-100 inline-flex items-center gap-1"
@@ -421,6 +558,16 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
                     {a.status}
                   </span>
                 </div>
+                {role !== 'TRAINER' && (
+                  <div>
+                    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold ${
+                      a.isEnabled !== false ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
+                    }`}>
+                      <span className={`h-1.5 w-1.5 rounded-full ${a.isEnabled !== false ? 'bg-emerald-500' : 'bg-rose-500'}`} />
+                      {a.isEnabled !== false ? 'ENABLED' : 'DISABLED'}
+                    </span>
+                  </div>
+                )}
                 <h3 className="font-bold text-sm text-slate-900">{a.title}</h3>
                 <p className="text-xs text-slate-500">
                   {a.course?.title || a.courseName || 'General'} {a.batch ? `• ${a.batch.code}` : a.batchName ? `• ${a.batchName}` : '• All Course Batches'}
@@ -467,6 +614,30 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
                     <Eye className="w-3.5 h-3.5" />
                     <span>Results</span>
                   </button>
+                  {role !== 'TRAINER' && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => handleGenerateShareLink(a)}
+                        className="px-2.5 py-1.5 rounded-lg bg-sky-50 text-[#0071BC] text-xs font-semibold hover:bg-sky-100"
+                        title="Generate secure share link"
+                      >
+                        <Link2 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAvailabilityConfirm(a)}
+                        className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold ${
+                          a.isEnabled !== false
+                            ? 'bg-rose-50 text-rose-700 hover:bg-rose-100'
+                            : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                        }`}
+                        title={a.isEnabled !== false ? 'Disable assessment' : 'Enable assessment'}
+                      >
+                        <Power className="w-3.5 h-3.5" />
+                      </button>
+                    </>
+                  )}
                   <button
                     onClick={() => {
                       setEditingAssessment(a);
@@ -475,6 +646,8 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
                         durationMinutes: a.durationMinutes || 30,
                         passingPercentage: a.passingPercentage || 60,
                         totalMarks: a.totalMarks || 20,
+                        startTime: a.startTime ? new Date(a.startTime).toISOString().slice(0, 16) : '',
+                        endTime: a.endTime ? new Date(a.endTime).toISOString().slice(0, 16) : '',
                       });
                     }}
                     className="px-2.5 py-1.5 rounded-lg bg-sky-50 text-[#0071BC] text-xs font-semibold hover:bg-sky-100"
@@ -518,6 +691,8 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
                       durationMinutes: Number(editForm.durationMinutes),
                       passingPercentage: Number(editForm.passingPercentage),
                       totalMarks: Number(editForm.totalMarks),
+                      startTime: editForm.startTime ? new Date(editForm.startTime).toISOString() : null,
+                      endTime: editForm.endTime ? new Date(editForm.endTime).toISOString() : null,
                     }),
                   });
                   setMessage(res.message || 'Assessment updated successfully');
@@ -545,6 +720,26 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
                 <div>
                   <label className="block font-semibold mb-1">Total Marks</label>
                   <input type="number" min={1} required value={editForm.totalMarks} onChange={(e) => setEditForm({ ...editForm, totalMarks: e.target.value })} className="w-full border border-slate-200 rounded-lg px-3 py-2" />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block font-semibold mb-1">Start Time</label>
+                  <input
+                    type="datetime-local"
+                    value={editForm.startTime}
+                    onChange={(e) => setEditForm({ ...editForm, startTime: e.target.value })}
+                    className="w-full border border-slate-200 rounded-lg px-3 py-2"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">End Time</label>
+                  <input
+                    type="datetime-local"
+                    value={editForm.endTime}
+                    onChange={(e) => setEditForm({ ...editForm, endTime: e.target.value })}
+                    className="w-full border border-slate-200 rounded-lg px-3 py-2"
+                  />
                 </div>
               </div>
               <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
@@ -632,24 +827,35 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold mb-1">Course *</label>
-                  <input
-                    type="text"
+                  <select
                     required
-                    placeholder="e.g. MERN Full Stack"
-                    value={form.courseName || ''}
-                    onChange={(e) => setForm({ ...form, courseName: e.target.value, courseId: '' })}
+                    value={form.courseId}
+                    onChange={(e) => setForm({ ...form, courseId: e.target.value, batchId: '' })}
                     className="w-full border border-slate-200 rounded-lg px-3 py-2"
-                  />
+                  >
+                    <option value="">Select course</option>
+                    {courses.map((course) => (
+                      <option key={course._id} value={course._id}>
+                        {course.title || course.name}
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div>
                   <label className="block font-semibold mb-1">Batch (Optional)</label>
-                  <input
-                    type="text"
-                    placeholder="e.g. BLA-NOV-MERN"
-                    value={form.batchName || ''}
-                    onChange={(e) => setForm({ ...form, batchName: e.target.value, batchId: '' })}
+                  <select
+                    value={form.batchId}
+                    onChange={(e) => setForm({ ...form, batchId: e.target.value })}
                     className="w-full border border-slate-200 rounded-lg px-3 py-2"
-                  />
+                    disabled={!form.courseId}
+                  >
+                    <option value="">All course batches</option>
+                    {filteredBatches.map((batch) => (
+                      <option key={batch._id} value={batch._id}>
+                        {batch.name || batch.code}
+                      </option>
+                    ))}
+                  </select>
                 </div>
               </div>
 
@@ -722,6 +928,27 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
                 />
               </div>
 
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold mb-1">Start Time</label>
+                  <input
+                    type="datetime-local"
+                    value={form.startTime}
+                    onChange={(e) => setForm({ ...form, startTime: e.target.value })}
+                    className="w-full border border-slate-200 rounded-lg px-3 py-2"
+                  />
+                </div>
+                <div>
+                  <label className="block font-semibold mb-1">End Time</label>
+                  <input
+                    type="datetime-local"
+                    value={form.endTime}
+                    onChange={(e) => setForm({ ...form, endTime: e.target.value })}
+                    className="w-full border border-slate-200 rounded-lg px-3 py-2"
+                  />
+                </div>
+              </div>
+
               <div className="flex justify-end gap-2 pt-2">
                 <button
                   type="button"
@@ -760,8 +987,25 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
               </button>
             </div>
 
-            <form onSubmit={handleAddQuestion} className="bg-slate-50 rounded-xl p-4 space-y-3 text-xs border border-slate-200">
-              <p className="font-bold text-slate-800">Add New MCQ Question</p>
+            <form onSubmit={handleSaveQuestion} className="bg-slate-50 rounded-xl p-4 space-y-3 text-xs border border-slate-200">
+              <div className="flex items-center justify-between">
+                <p className="font-bold text-slate-800">{editingQuestion ? 'Edit MCQ Question' : 'Add New MCQ Question'}</p>
+                {editingQuestion && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingQuestion(null);
+                      setQForm({
+                        questionText: '', codeSnippet: '', optA: '', optB: '', optC: '', optD: '',
+                        correctOption: 'A', marks: 2, difficulty: 'MEDIUM', explanation: '',
+                      });
+                    }}
+                    className="text-slate-500 hover:text-slate-700"
+                  >
+                    Cancel edit
+                  </button>
+                )}
+              </div>
               <textarea
                 required
                 rows={2}
@@ -849,7 +1093,7 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
                 type="submit"
                 className="px-4 py-2 rounded-lg bg-[#2E3192] text-white font-semibold hover:bg-[#0071BC]"
               >
-                + Add Question
+                {editingQuestion ? 'Save Question Changes' : '+ Add Question'}
               </button>
             </form>
 
@@ -864,6 +1108,28 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
                       <span className="px-2 py-0.5 rounded bg-sky-50 text-[#0071BC] font-bold">
                         {q.marks}m
                       </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingQuestion(q);
+                          setQForm({
+                            questionText: q.questionText || '',
+                            codeSnippet: q.codeSnippet || '',
+                            optA: q.options?.find((o) => o.optionKey === 'A')?.optionText || '',
+                            optB: q.options?.find((o) => o.optionKey === 'B')?.optionText || '',
+                            optC: q.options?.find((o) => o.optionKey === 'C')?.optionText || '',
+                            optD: q.options?.find((o) => o.optionKey === 'D')?.optionText || '',
+                            correctOption: q.correctOption || 'A',
+                            marks: q.marks || 2,
+                            difficulty: q.difficulty || 'MEDIUM',
+                            explanation: q.explanation || '',
+                          });
+                        }}
+                        className="text-[#0071BC] hover:text-[#2E3192]"
+                        title="Edit question"
+                      >
+                        <Pencil className="w-4 h-4" />
+                      </button>
                       <button
                         onClick={() => handleDeleteQuestion(q._id)}
                         className="text-rose-500 hover:text-rose-700"
@@ -964,6 +1230,90 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
                     ))}
                   </tbody>
                 </table>
+              </div>
+            )}
+
+            {shareModal && (
+              <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+                <div className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-xl">
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <h2 className="text-base font-bold text-[#2E3192]">Secure Assessment Link</h2>
+                      <p className="mt-1 text-xs text-slate-500">{shareModal.assessment.title}</p>
+                    </div>
+                    <button type="button" onClick={() => setShareModal(null)} className="text-slate-400 hover:text-slate-600">
+                      <X className="w-5 h-5" />
+                    </button>
+                  </div>
+                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3">
+                    <input
+                      readOnly
+                      value={shareModal.url}
+                      className="w-full bg-transparent text-xs text-slate-700 outline-none"
+                      onFocus={(event) => event.currentTarget.select()}
+                    />
+                  </div>
+                  <div className="flex flex-wrap justify-between gap-2">
+                    <button
+                      type="button"
+                      onClick={() => handleRevokeShareLink(shareModal.assessment)}
+                      className="px-4 py-2 rounded-lg border border-rose-200 text-xs font-bold text-rose-700 hover:bg-rose-50"
+                    >
+                      Revoke Link
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleCopyShareLink}
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#2E3192] hover:bg-[#0071BC] text-xs font-bold text-white"
+                    >
+                      <Copy className="w-3.5 h-3.5" />
+                      Copy Link
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {availabilityConfirm && (
+              <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+                <div className="bg-white rounded-2xl max-w-sm w-full p-6 text-center space-y-4 shadow-xl">
+                  <div className={`mx-auto flex h-14 w-14 items-center justify-center rounded-full ${
+                    availabilityConfirm.isEnabled !== false ? 'bg-rose-50 text-rose-600' : 'bg-emerald-50 text-emerald-600'
+                  }`}>
+                    <Power className="w-7 h-7" />
+                  </div>
+                  <div>
+                    <h3 className="text-lg font-bold text-[#2E3192]">
+                      {availabilityConfirm.isEnabled !== false ? 'Disable Assessment?' : 'Enable Assessment?'}
+                    </h3>
+                    <p className="mt-1 text-xs text-slate-500">
+                      {availabilityConfirm.isEnabled !== false
+                        ? 'The share link will stop granting access and new attempts will be blocked. Existing records remain unchanged.'
+                        : 'The existing assessment configuration and share link will become active again.'}
+                    </p>
+                  </div>
+                  <div className="flex gap-3 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setAvailabilityConfirm(null)}
+                      className="flex-1 rounded-xl border border-slate-200 py-2.5 text-xs font-bold text-slate-600"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleAvailabilityChange(
+                        availabilityConfirm,
+                        availabilityConfirm.isEnabled === false
+                      )}
+                      className={`flex-1 rounded-xl py-2.5 text-xs font-bold text-white ${
+                        availabilityConfirm.isEnabled !== false ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-600 hover:bg-emerald-700'
+                      }`}
+                    >
+                      {availabilityConfirm.isEnabled !== false ? 'Disable' : 'Enable'}
+                    </button>
+                  </div>
+                </div>
               </div>
             )}
           </div>

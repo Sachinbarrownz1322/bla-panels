@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { LogOut, ShieldCheck, Menu, X, Bell, CheckCheck } from 'lucide-react';
-import { apiRequest, WEBSITE_BASE_URL } from '../../lib/api';
+import { apiRequest, resolveCmsMediaUrl, WEBSITE_BASE_URL } from '../../lib/api';
 import BrandLoader from './BrandLoader';
 import { motion, AnimatePresence } from 'framer-motion';
 import { pageTransition, modalTransition, fadeDown } from '../motion/variants';
@@ -56,6 +56,14 @@ export default function PortalShell({
       active = false;
     };
   }, [allowedRoles]);
+
+  useEffect(() => {
+    const updateAccountSummary = (event) => {
+      setUser((current) => ({ ...current, ...(event.detail || {}) }));
+    };
+    window.addEventListener('bla:account-profile-updated', updateAccountSummary);
+    return () => window.removeEventListener('bla:account-profile-updated', updateAccountSummary);
+  }, []);
 
   const handleLogout = async () => {
     setLogoutConfirmOpen(false);
@@ -157,11 +165,20 @@ export default function PortalShell({
                   ? 'Admin'
                   : user?.roleName === 'TRAINER'
                     ? 'Trainer'
+                    : user?.roleName === 'HR'
+                      ? 'HR'
                     : 'Student'}
               {user?.name ? `, ${user.name}` : ''}
             </h2>
           </div>
           <div className="flex items-center gap-4">
+            <div className="hidden h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-[#2E3192] text-xs font-bold text-white sm:flex">
+              {user?.profilePhotoUrl ? (
+                  <img src={resolveCmsMediaUrl(user.profilePhotoUrl)} alt="" className="h-full w-full object-cover" />
+              ) : (
+                  user?.name?.trim()?.[0]?.toUpperCase() || 'U'
+              )}
+            </div>
             <div className="relative">
               <button
                 onClick={() => {

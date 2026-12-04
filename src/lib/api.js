@@ -3,6 +3,9 @@ const API_BASE_URL =
 
 export const BACKEND_ORIGIN = API_BASE_URL.replace(/\/api\/?$/, '');
 
+export const PANELS_BASE_URL =
+  process.env.NEXT_PUBLIC_PANELS_URL || 'http://localhost:3001';
+
 export const WEBSITE_BASE_URL =
   process.env.NEXT_PUBLIC_WEBSITE_URL || 'http://localhost:3000';
 
@@ -32,14 +35,19 @@ export function resolveCmsMediaUrl(url, { fallbackToWebsite = false } = {}) {
 
 export async function apiRequest(endpoint, options = {}) {
   const url = `${API_BASE_URL}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
+  const headers = { ...(options.headers || {}) };
+  const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
+  if (isFormData) {
+    delete headers['Content-Type'];
+    delete headers['content-type'];
+  } else if (!headers['Content-Type'] && !headers['content-type']) {
+    headers['Content-Type'] = 'application/json';
+  }
 
   const response = await fetch(url, {
     ...options,
     credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(options.headers || {}),
-    },
+    headers,
   });
 
   let data = null;

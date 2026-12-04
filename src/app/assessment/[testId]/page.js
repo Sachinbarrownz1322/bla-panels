@@ -37,6 +37,11 @@ export default function ExamRunnerPage() {
   const [result, setResult] = useState(null);
 
   const submittedRef = useRef(false);
+  const answersRef = useRef({});
+
+  useEffect(() => {
+    answersRef.current = answers;
+  }, [answers]);
 
   const submitExam = useCallback(
     async (auto = false) => {
@@ -44,7 +49,7 @@ export default function ExamRunnerPage() {
       submittedRef.current = true;
       setSubmitting(true);
       try {
-        const answerPayload = Object.entries(answers).map(([questionId, selectedOption]) => ({
+        const answerPayload = Object.entries(answersRef.current).map(([questionId, selectedOption]) => ({
           questionId,
           selectedOption,
         }));
@@ -63,7 +68,7 @@ export default function ExamRunnerPage() {
         setSubmitting(false);
       }
     },
-    [answers, testId]
+    [testId]
   );
 
   // Initialize / Resume exam session
@@ -125,7 +130,7 @@ export default function ExamRunnerPage() {
       });
     }, 1000);
     return () => clearInterval(timer);
-  }, [loading, result, assessment, remainingSeconds, submitExam]);
+  }, [loading, result, assessment, submitExam]);
 
   // Proctoring listeners (Tab switch & Fullscreen exit)
   useEffect(() => {

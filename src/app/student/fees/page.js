@@ -137,6 +137,53 @@ export default function StudentFeesPage() {
     if (selectedId) loadSummary(selectedId);
   }, [selectedId, loadSummary]);
 
+  const handlePayRegistrationFee = async () => {
+    if (payState.busy) return;
+    setPayState({ busy: true, message: '', error: '' });
+    try {
+      const loaded = await loadRazorpayScript();
+      if (!loaded) {
+        setPayState({ busy: false, message: '', error: 'Unable to load Razorpay Checkout.' });
+        return;
+      }
+      const orderRes = await apiRequest('/fees/registration/razorpay/order', { method: 'POST' });
+      const rzp = new window.Razorpay({
+        key: orderRes.keyId,
+        amount: orderRes.amount,
+        currency: orderRes.currency || 'INR',
+        name: 'BLA',
+        description: 'Training Registration Fee (₹500)',
+        order_id: orderRes.orderId,
+        prefill: { name: studentInfo?.name || '', email: studentInfo?.email || '' },
+        handler: async (response) => {
+          try {
+            await apiRequest('/fees/registration/razorpay/verify', {
+              method: 'POST',
+              body: JSON.stringify({
+                razorpayOrderId: response.razorpay_order_id,
+                razorpayPaymentId: response.razorpay_payment_id,
+                razorpaySignature: response.razorpay_signature,
+              }),
+            });
+            setPayState({ busy: false, message: 'Registration fee (₹500) verified and recorded.', error: '' });
+            await loadBaseData();
+          } catch (verifyErr) {
+            setPayState({ busy: false, message: '', error: verifyErr?.message || 'Registration payment verification failed.' });
+          }
+        },
+        modal: {
+          ondismiss: () => setPayState((p) => (p.busy ? { busy: false, message: '', error: 'Payment checkout cancelled.' } : p)),
+        },
+      });
+      rzp.on('payment.failed', (resp) => {
+        setPayState({ busy: false, message: '', error: resp?.error?.description || 'Payment failed at gateway.' });
+      });
+      rzp.open();
+    } catch (err) {
+      setPayState({ busy: false, message: '', error: err?.message || 'Unable to initiate registration payment.' });
+    }
+  };
+
   const handlePayNow = async ({ installmentId = null, amount }) => {
     if (payState.busy || !selectedId) return;
     const numAmount = Number(amount);
@@ -168,11 +215,11 @@ export default function StudentFeesPage() {
 
       const rzp = new window.Razorpay({
         key: orderRes.keyId,
-        amount: orderRes.order.amount,
-        currency: orderRes.order.currency || 'INR',
+        amount: orderRes.amount,
+        currency: orderRes.currency || 'INR',
         name: 'BLA',
         description: summary?.enrollmentFee?.courseTitle || 'Course Fee Payment',
-        order_id: orderRes.order.id,
+        order_id: orderRes.orderId,
         prefill: {
           name: studentInfo?.name || '',
           email: studentInfo?.email || '',
@@ -260,6 +307,37 @@ export default function StudentFeesPage() {
       )}
       {payState.message && (
         <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-700">{payState.message}</div>
+      )}
+
+      {studentInfo && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
+          <div className="flex items-center gap-3">
+            <ShieldCheck className={`h-6 w-6 ${studentInfo.registrationFeePaid ? 'text-emerald-600' : 'text-amber-600'}`} />
+            <div>
+              <p className="text-sm font-semibold text-slate-900">
+                Training Registration Fee: {formatINR(studentInfo.registrationFeeAmount || 500)}
+              </p>
+              <p className="text-xs text-slate-500">
+                {studentInfo.registrationFeePaid
+                  ? `Paid on ${formatDate(studentInfo.registrationFeePaidAt)} (Lifetime valid)`
+                  : 'Pending one-time registration fee'}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-3">
+            <StatusBadge status={studentInfo.registrationFeePaid ? 'PAID' : 'PENDING'} />
+            {!studentInfo.registrationFeePaid && enrollments.length > 0 && (
+              <button
+                type="button"
+                disabled={payState.busy}
+                onClick={handlePayRegistrationFee}
+                className="rounded-lg bg-[#2E3192] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#23267a] disabled:opacity-50"
+              >
+                Pay ₹500
+              </button>
+            )}
+          </div>
+        </div>
       )}
 
       {enrollments.length === 0 ? (
@@ -438,6 +516,7 @@ export default function StudentFeesPage() {
                   <th className="px-4 py-3">Mode</th>
                   <th className="px-4 py-3">Amount</th>
                   <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Receipt</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -449,6 +528,18 @@ export default function StudentFeesPage() {
                     <td className="px-4 py-3 text-slate-600">{row.paymentMode}</td>
                     <td className="px-4 py-3 font-semibold text-slate-900">{formatINR(row.amountPaid)}</td>
                     <td className="px-4 py-3"><StatusBadge status={row.status} /></td>
+                    <td className="px-4 py-3 text-right">
+                      {row.status === 'PAID' && (
+                        <a
+                          href={`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'}/fees/receipt/${row._id}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs font-semibold text-[#2E3192] underline"
+                        >
+                          Download PDF
+                        </a>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>

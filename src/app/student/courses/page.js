@@ -1,11 +1,13 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { BookOpen, Clock, RefreshCw, AlertCircle } from 'lucide-react';
 import { apiRequest } from '../../../lib/api';
 
 export default function StudentCoursesPage() {
   const [courses, setCourses] = useState([]);
+  const [enrolledCourseIds, setEnrolledCourseIds] = useState(new Set());
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -13,8 +15,17 @@ export default function StudentCoursesPage() {
     setLoading(true);
     setError('');
     try {
-      const res = await apiRequest('/courses');
+      const [res, enrRes] = await Promise.all([
+        apiRequest('/courses'),
+        apiRequest('/fees/enrollments').catch(() => ({ items: [] })),
+      ]);
       setCourses((res.courses || []).filter((c) => c.isActive !== false));
+      const ids = new Set(
+        (enrRes?.items || [])
+          .filter((e) => e.status === 'ACTIVE' && e.course?.id)
+          .map((e) => String(e.course.id))
+      );
+      setEnrolledCourseIds(ids);
     } catch (err) {
       setError(err.message || 'Failed to load courses.');
     } finally {
@@ -123,9 +134,26 @@ export default function StudentCoursesPage() {
                       </span>
                     )}
                   </div>
-                  <span className="text-[11px] font-semibold text-slate-500">
-                    {c.fee?.feeType || 'ONE_TIME'}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] font-semibold text-slate-500">
+                      {c.fee?.feeType || 'ONE_TIME'}
+                    </span>
+                    {enrolledCourseIds.has(String(c._id)) ? (
+                      <Link
+                        href="/student/fees"
+                        className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700"
+                      >
+                        Open
+                      </Link>
+                    ) : (
+                      <Link
+                        href="/student/batches"
+                        className="rounded-lg bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-200"
+                      >
+                        Batch Allotment Pending
+                      </Link>
+                    )}
+                  </div>
                 </div>
               </div>
             );

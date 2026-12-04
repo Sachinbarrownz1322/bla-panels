@@ -24,6 +24,7 @@ import PortalShell from '../../components/shared/PortalShell';
 const ADMIN_NAV = [
   { label: 'Dashboard', href: '/admin', icon: <LayoutDashboard className="w-4 h-4" /> },
   { label: 'Fees & Payments', href: '/admin/fees', icon: <CreditCard className="w-4 h-4" /> },
+  { label: 'Support Tickets', href: '/admin/support-tickets', icon: <MessageSquare className="w-4 h-4" /> },
   { label: 'Analytics & Alerts', href: '/admin/analytics', icon: <LineChart className="w-4 h-4" /> },
   { label: 'Website CMS', href: '/admin/cms', icon: <Globe className="w-4 h-4" /> },
   { label: 'Inquiries & Leads', href: '/admin/inquiries', icon: <MessageSquare className="w-4 h-4" /> },

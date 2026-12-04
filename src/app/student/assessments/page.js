@@ -103,6 +103,13 @@ export default function StudentAssessmentsPage() {
                     <span>Total Marks: {a.totalMarks}</span>
                     <span>Pass: {a.passingPercentage}%</span>
                   </div>
+                  {(a.startTime || a.endTime) && (
+                    <div className="mt-2 rounded-lg bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
+                      {a.startTime && <span>Opens: {new Date(a.startTime).toLocaleString()}</span>}
+                      {a.startTime && a.endTime && <span className="mx-2 text-slate-300">•</span>}
+                      {a.endTime && <span>Closes: {new Date(a.endTime).toLocaleString()}</span>}
+                    </div>
+                  )}
                 </div>
 
                 <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
