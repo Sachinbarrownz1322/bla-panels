@@ -15,6 +15,7 @@ export default function AdminAttendancePage() {
   // Mark Attendance state: tick = PRESENT, untick = ABSENT
   const [markDate, setMarkDate] = useState(new Date().toISOString().slice(0, 10));
   const [presentMap, setPresentMap] = useState({});
+  const [savedModal, setSavedModal] = useState({ open: false, message: '' });
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
 
@@ -62,7 +63,7 @@ export default function AdminAttendancePage() {
     if (existing?.records) {
       existing.records.forEach((r) => {
         const sid = String(r.student?._id || r.student);
-        map[sid] = r.status === 'PRESENT';
+        map[sid] = r.status === 'LATE' ? 'LATE' : r.status === 'PRESENT' ? 'PRESENT' : 'ABSENT';
       });
     } else {
       batchStudents.forEach((st) => {
@@ -80,7 +81,7 @@ export default function AdminAttendancePage() {
     try {
       const records = batchStudents.map((st) => ({
         studentId: st._id,
-        status: presentMap[st._id] ? 'PRESENT' : 'ABSENT',
+        status: presentMap[st._id] === 'LATE' ? 'LATE' : presentMap[st._id] === 'PRESENT' ? 'PRESENT' : 'ABSENT',
       }));
       const res = await apiRequest('/attendance', {
         method: 'POST',
@@ -92,6 +93,7 @@ export default function AdminAttendancePage() {
         }),
       });
       setMsg(res.message || 'Attendance submitted successfully');
+      setSavedModal({ open: true, message: res.message || 'Attendance saved successfully!' });
       loadSessions();
     } catch (err) {
       setError(err.message);
@@ -263,6 +265,8 @@ export default function AdminAttendancePage() {
                         className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
                           r.status === 'PRESENT'
                             ? 'bg-emerald-50 text-emerald-700'
+                            : r.status === 'LATE'
+                            ? 'bg-amber-50 text-amber-700'
                             : 'bg-rose-50 text-rose-700'
                         }`}
                       >
@@ -315,35 +319,37 @@ export default function AdminAttendancePage() {
               </div>
               <div className="divide-y divide-slate-100 border border-slate-200 rounded-xl">
                 {batchStudents.map((st) => {
-                  const isPresent = Boolean(presentMap[st._id]);
+                  const stStatus = presentMap[st._id] || 'ABSENT';
                   return (
-                    <label
+                    <div
                       key={st._id}
-                      className="p-3 flex items-center justify-between gap-3 hover:bg-slate-50 cursor-pointer"
+                      className="p-3 flex flex-wrap items-center justify-between gap-3 hover:bg-slate-50"
                     >
-                      <div className="flex items-center gap-3">
-                        <input
-                          type="checkbox"
-                          disabled={isBatchEnded}
-                          checked={isPresent}
-                          onChange={(e) =>
-                            setPresentMap((prev) => ({ ...prev, [st._id]: e.target.checked }))
-                          }
-                          className="w-4 h-4 accent-emerald-600"
-                        />
-                        <div>
-                          <p className="font-bold text-slate-900">{st.name}</p>
-                          <p className="text-[11px] text-slate-500">{st.email}</p>
-                        </div>
+                      <div>
+                        <p className="font-bold text-slate-900">{st.name}</p>
+                        <p className="text-[11px] text-slate-500">{st.email}</p>
                       </div>
-                      <span
-                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
-                          isPresent ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
-                        }`}
-                      >
-                        {isPresent ? 'PRESENT' : 'ABSENT'}
-                      </span>
-                    </label>
+                      <div className="flex items-center gap-2">
+                        {[
+                          { code: 'P', val: 'PRESENT', active: 'bg-emerald-600 text-white border-emerald-600', idle: 'bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50' },
+                          { code: 'A', val: 'ABSENT', active: 'bg-rose-600 text-white border-rose-600', idle: 'bg-white text-rose-700 border-rose-200 hover:bg-rose-50' },
+                          { code: 'L', val: 'LATE', active: 'bg-amber-500 text-white border-amber-500', idle: 'bg-white text-amber-700 border-amber-200 hover:bg-amber-50' },
+                        ].map((opt) => (
+                          <button
+                            key={opt.code}
+                            type="button"
+                            disabled={isBatchEnded}
+                            onClick={() => setPresentMap((prev) => ({ ...prev, [st._id]: opt.val }))}
+                            className={`w-8 h-8 rounded-lg border text-xs font-extrabold transition cursor-pointer disabled:opacity-50 ${
+                              stStatus === opt.val ? opt.active : opt.idle
+                            }`}
+                            title={opt.val}
+                          >
+                            {opt.code}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   );
                 })}
               </div>
@@ -359,6 +365,24 @@ export default function AdminAttendancePage() {
             </>
           )}
         </form>
+      )}
+      {savedModal.open && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+          <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-2xl space-y-3">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-50 text-lg font-bold text-emerald-600">
+              ✓
+            </div>
+            <h3 className="text-base font-bold text-slate-900">Attendance Saved!</h3>
+            <p className="text-xs text-slate-600">{savedModal.message}</p>
+            <button
+              type="button"
+              onClick={() => setSavedModal({ open: false, message: '' })}
+              className="w-full rounded-xl bg-[#2E3192] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#23267a] cursor-pointer"
+            >
+              OK
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );

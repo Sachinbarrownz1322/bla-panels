@@ -63,15 +63,23 @@ export default function WebsiteCmsHubPage() {
             Update Home Hero, Cards, Gallery, MOUs, Placements, Team, Announcements, Settings & SEO without editing code.
           </p>
         </div>
-        <a
-          href={WEBSITE_BASE_URL}
-          target="_blank"
-          rel="noreferrer"
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0071BC] hover:bg-[#005a96] text-white text-xs font-semibold transition"
-        >
+        <div className="flex flex-wrap items-center gap-2">
+          <a
+            href="/admin/cms/sections"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#2E3192] hover:bg-[#23267a] text-white text-xs font-semibold transition"
+          >
+            Page &amp; Section Content
+          </a>
+          <a
+            href={WEBSITE_BASE_URL}
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#0071BC] hover:bg-[#005a96] text-white text-xs font-semibold transition"
+          >
           <ExternalLink className="w-3.5 h-3.5" />
           <span>Preview Live Website</span>
         </a>
+        </div>
       </div>
 
       {error && (

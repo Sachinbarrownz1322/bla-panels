@@ -55,6 +55,7 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
   // Question modal
   const [activeAssessment, setActiveAssessment] = useState(null);
   const [questions, setQuestions] = useState([]);
+  const [aiGen, setAiGen] = useState({ open: false, topic: '', count: 20, busy: false });
   const [editingQuestion, setEditingQuestion] = useState(null);
   const [qForm, setQForm] = useState({
     questionText: '',
@@ -282,9 +283,11 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
     setError('');
     try {
       const res = await apiRequest(`/assessments/${assessment._id}/share-link`, { method: 'POST' });
-      const url = `${PANELS_BASE_URL}/assessment/share/${res.token}`;
-      setShareModal({ assessment, url, token: res.token });
-      setMessage(res.message || 'Secure share link generated');
+      const websiteBase = process.env.NEXT_PUBLIC_WEBSITE_URL || 'http://localhost:3000';
+      const code = assessment.code || assessment.assessmentCode || assessment._id;
+      const url = `${websiteBase}/assessment-portal?code=${encodeURIComponent(code)}`;
+      setShareModal({ assessment, url, panelUrl: `${PANELS_BASE_URL}/assessment/share/${res.token}`, token: res.token });
+      setMessage(res.message || 'Public share link generated');
     } catch (err) {
       setError(err.message);
     }
@@ -589,7 +592,7 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
               </div>
 
               <div className="pt-3 border-t border-slate-100 space-y-2">
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <select
                     value={a.status}
                     onChange={(e) => handleStatusChange(a._id, e.target.value)}
@@ -824,39 +827,16 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-semibold mb-1">Course *</label>
-                  <select
-                    required
-                    value={form.courseId}
-                    onChange={(e) => setForm({ ...form, courseId: e.target.value, batchId: '' })}
-                    className="w-full border border-slate-200 rounded-lg px-3 py-2"
-                  >
-                    <option value="">Select course</option>
-                    {courses.map((course) => (
-                      <option key={course._id} value={course._id}>
-                        {course.title || course.name}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-semibold mb-1">Batch (Optional)</label>
-                  <select
-                    value={form.batchId}
-                    onChange={(e) => setForm({ ...form, batchId: e.target.value })}
-                    className="w-full border border-slate-200 rounded-lg px-3 py-2"
-                    disabled={!form.courseId}
-                  >
-                    <option value="">All course batches</option>
-                    {filteredBatches.map((batch) => (
-                      <option key={batch._id} value={batch._id}>
-                        {batch.name || batch.code}
-                      </option>
-                    ))}
-                  </select>
-                </div>
+              <div>
+                <label className="block font-semibold mb-1">Course / Tech Stack / Topic *</label>
+                <input
+                  type="text"
+                  required
+                  value={form.customTopic || ''}
+                  onChange={(e) => setForm({ ...form, customTopic: e.target.value, description: form.description || e.target.value })}
+                  placeholder="e.g. Web Tech (HTML, CSS, JS), MERN, Python, .NET, Java"
+                  className="w-full border border-slate-200 rounded-lg px-3 py-2"
+                />
               </div>
 
               <div className="grid grid-cols-3 gap-3">
@@ -1089,12 +1069,98 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
                   </select>
                 </div>
               </div>
-              <button
-                type="submit"
-                className="px-4 py-2 rounded-lg bg-[#2E3192] text-white font-semibold hover:bg-[#0071BC]"
-              >
-                {editingQuestion ? 'Save Question Changes' : '+ Add Question'}
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded-lg bg-[#2E3192] text-white font-semibold hover:bg-[#0071BC]"
+                >
+                  {editingQuestion ? 'Save Question Changes' : '+ Add Question'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAiGen((g) => ({ ...g, open: !g.open, topic: g.topic || activeAssessment?.title || 'Web Tech (HTML, CSS, JS)' }))}
+                  className="px-4 py-2 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-700 cursor-pointer"
+                >
+                  ✨ Generate Questions with AI
+                </button>
+              </div>
+              {aiGen.open && (
+                <div className="mt-3 flex flex-wrap items-end gap-2 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3">
+                  <div className="flex-1 min-w-[200px]">
+                    <label className="block text-[11px] font-bold text-emerald-900 mb-1">Topic / Tech Stack *</label>
+                    <input
+                      type="text"
+                      value={aiGen.topic}
+                      onChange={(e) => setAiGen((g) => ({ ...g, topic: e.target.value }))}
+                      placeholder="Topic (e.g. HTML, CSS, JS, MERN, Python, Java)"
+                      className="w-full rounded-lg border border-emerald-200 bg-white px-3 py-1.5 text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-emerald-900 mb-1">Questions (1-50)</label>
+                    <input
+                      type="number"
+                      min={1}
+                      max={50}
+                      value={aiGen.count}
+                      onChange={(e) => setAiGen((g) => ({ ...g, count: Number(e.target.value || 20) }))}
+                      placeholder="20"
+                      className="w-24 rounded-lg border border-emerald-200 bg-white px-2.5 py-1.5 text-xs"
+                      title="Number of questions"
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    disabled={aiGen.busy || !aiGen.topic.trim()}
+                    onClick={async () => {
+                      setAiGen((g) => ({ ...g, busy: true, resultMsg: '', errorMsg: '' }));
+                      try {
+                        const res = await apiRequest(`/public/assessments/admin/${activeAssessment._id}/generate-ai`, {
+                          method: 'POST',
+                          body: JSON.stringify({ topic: aiGen.topic.trim(), count: aiGen.count }),
+                        });
+                        const websiteBase = process.env.NEXT_PUBLIC_WEBSITE_URL || 'http://localhost:3000';
+                        const code = activeAssessment.assessmentCode || activeAssessment._id;
+                        const shareUrl = `${websiteBase}/assessment-portal?code=${encodeURIComponent(code)}`;
+                        setAiGen((g) => ({
+                          ...g,
+                          busy: false,
+                          resultMsg: res.message || `${aiGen.count} AI questions added!`,
+                          shareUrl,
+                        }));
+                        await openQuestions(activeAssessment);
+                      } catch (err) {
+                        setAiGen((g) => ({ ...g, busy: false, errorMsg: err?.message || 'AI generation failed.' }));
+                      }
+                    }}
+                    className="rounded-lg bg-emerald-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+                  >
+                    {aiGen.busy ? 'Generating...' : 'Generate Now'}
+                  </button>
+                  {aiGen.errorMsg && (
+                    <div className="w-full rounded-lg border border-rose-200 bg-rose-50 p-2 text-xs font-semibold text-rose-700">
+                      {aiGen.errorMsg}
+                    </div>
+                  )}
+                  {aiGen.resultMsg && (
+                    <div className="w-full rounded-lg border border-emerald-300 bg-white p-2.5 text-xs space-y-1.5">
+                      <div className="font-bold text-emerald-700">✓ {aiGen.resultMsg}</div>
+                      {aiGen.shareUrl && (
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-[11px] text-slate-600 break-all">{aiGen.shareUrl}</span>
+                          <button
+                            type="button"
+                            onClick={() => navigator.clipboard.writeText(aiGen.shareUrl)}
+                            className="rounded bg-[#2E3192] px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-[#0071BC]"
+                          >
+                            Copy Quick Share Link
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
             </form>
 
             <div className="space-y-3">
@@ -1274,48 +1340,85 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
               </div>
             )}
 
-            {availabilityConfirm && (
-              <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-                <div className="bg-white rounded-2xl max-w-sm w-full p-6 text-center space-y-4 shadow-xl">
-                  <div className={`mx-auto flex h-14 w-14 items-center justify-center rounded-full ${
-                    availabilityConfirm.isEnabled !== false ? 'bg-rose-50 text-rose-600' : 'bg-emerald-50 text-emerald-600'
-                  }`}>
-                    <Power className="w-7 h-7" />
-                  </div>
-                  <div>
-                    <h3 className="text-lg font-bold text-[#2E3192]">
-                      {availabilityConfirm.isEnabled !== false ? 'Disable Assessment?' : 'Enable Assessment?'}
-                    </h3>
-                    <p className="mt-1 text-xs text-slate-500">
-                      {availabilityConfirm.isEnabled !== false
-                        ? 'The share link will stop granting access and new attempts will be blocked. Existing records remain unchanged.'
-                        : 'The existing assessment configuration and share link will become active again.'}
-                    </p>
-                  </div>
-                  <div className="flex gap-3 pt-2">
-                    <button
-                      type="button"
-                      onClick={() => setAvailabilityConfirm(null)}
-                      className="flex-1 rounded-xl border border-slate-200 py-2.5 text-xs font-bold text-slate-600"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleAvailabilityChange(
-                        availabilityConfirm,
-                        availabilityConfirm.isEnabled === false
-                      )}
-                      className={`flex-1 rounded-xl py-2.5 text-xs font-bold text-white ${
-                        availabilityConfirm.isEnabled !== false ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-600 hover:bg-emerald-700'
-                      }`}
-                    >
-                      {availabilityConfirm.isEnabled !== false ? 'Disable' : 'Enable'}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
+          </div>
+        </div>
+      )}
+
+      {shareModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
+            <div className="flex items-center justify-between border-b border-slate-100 pb-3">
+              <h3 className="text-base font-bold text-[#2E3192]">Share Assessment Link</h3>
+              <button type="button" onClick={() => setShareModal(null)} className="text-slate-400 hover:text-slate-600">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <p className="text-xs text-slate-600">
+              Share this public link with students for <strong>{shareModal.assessment?.title}</strong>:
+            </p>
+            <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 font-mono text-xs text-slate-800 break-all">
+              {shareModal.url}
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShareModal(null)}
+                className="rounded-xl border border-slate-200 px-4 py-2 text-xs font-bold text-slate-600"
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                onClick={handleCopyShareLink}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#2E3192] px-4 py-2 text-xs font-bold text-white hover:bg-[#0071BC]"
+              >
+                <Copy className="w-3.5 h-3.5" />
+                Copy Link
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {availabilityConfirm && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-sm w-full p-6 text-center space-y-4 shadow-xl">
+            <div className={`mx-auto flex h-14 w-14 items-center justify-center rounded-full ${
+              availabilityConfirm.isEnabled !== false ? 'bg-rose-50 text-rose-600' : 'bg-emerald-50 text-emerald-600'
+            }`}>
+              <Power className="w-7 h-7" />
+            </div>
+            <div>
+              <h3 className="text-lg font-bold text-[#2E3192]">
+                {availabilityConfirm.isEnabled !== false ? 'Disable Assessment?' : 'Enable Assessment?'}
+              </h3>
+              <p className="mt-1 text-xs text-slate-500">
+                {availabilityConfirm.isEnabled !== false
+                  ? 'The share link will stop granting access and new attempts will be blocked. Existing records remain unchanged.'
+                  : 'The existing assessment configuration and share link will become active again.'}
+              </p>
+            </div>
+            <div className="flex gap-3 pt-2">
+              <button
+                type="button"
+                onClick={() => setAvailabilityConfirm(null)}
+                className="flex-1 rounded-xl border border-slate-200 py-2.5 text-xs font-bold text-slate-600"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={() => handleAvailabilityChange(
+                  availabilityConfirm,
+                  availabilityConfirm.isEnabled === false
+                )}
+                className={`flex-1 rounded-xl py-2.5 text-xs font-bold text-white ${
+                  availabilityConfirm.isEnabled !== false ? 'bg-rose-600 hover:bg-rose-700' : 'bg-emerald-600 hover:bg-emerald-700'
+                }`}
+              >
+                {availabilityConfirm.isEnabled !== false ? 'Disable' : 'Enable'}
+              </button>
+            </div>
           </div>
         </div>
       )}

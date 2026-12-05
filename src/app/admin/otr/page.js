@@ -32,6 +32,7 @@ export default function AdminOTRPage() {
   const [mobileConfirm, setMobileConfirm] = useState(null); // { profile, nextVerified }
   const [mobileRemarks, setMobileRemarks] = useState('');
   const [editing, setEditing] = useState(null);
+  const [reminderModal, setReminderModal] = useState({ open: false, type: 'success', message: '' });
   const [editForm, setEditForm] = useState({
     fullName: '',
     phone: '',
@@ -275,7 +276,34 @@ export default function AdminOTRPage() {
             ) : (
               filteredProfiles.map((p) => (
                 <tr key={p._id} className="border-b border-slate-100 hover:bg-slate-50/70 transition">
-                  <td className="p-3.5 font-mono font-bold text-[#2E3192]">{p.otrNumber}</td>
+                  <td className="p-3.5 font-mono font-bold text-[#2E3192]">
+                    <div>{p.otrNumber}</div>
+                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`inline-block px-1.5 py-0.5 rounded text-[10px] font-bold font-sans ${
+                          p.user?.registrationFeePaid ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'
+                        }`}
+                      >
+                        {p.user?.registrationFeePaid ? 'OTR Fee: PAID' : 'OTR Fee: PENDING'}
+                      </span>
+                      {!p.user?.registrationFeePaid && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              const res = await apiRequest(`/otr/${p._id}/payment-reminder`, { method: 'POST' });
+                              setReminderModal({ open: true, type: 'success', message: res.message || 'Payment reminder email sent successfully.' });
+                            } catch (err) {
+                              setReminderModal({ open: true, type: 'error', message: err?.message || 'Failed to send reminder.' });
+                            }
+                          }}
+                          className="font-sans text-[10px] font-bold text-[#0071BC] hover:underline cursor-pointer"
+                        >
+                          Send Reminder
+                        </button>
+                      )}
+                    </div>
+                  </td>
                   <td className="p-3.5 font-semibold text-slate-900">{p.fullName}</td>
                   <td className="p-3.5">
                     <div className="font-medium text-slate-800">{p.trainingTrack}</div>
@@ -549,6 +577,28 @@ export default function AdminOTRPage() {
                 <button type="submit" className="px-4 py-2 rounded-lg bg-[#2E3192] text-white font-semibold hover:bg-[#0071BC]">Save Changes</button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {reminderModal.open && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl border border-slate-200 text-center space-y-4">
+            <div className={`w-12 h-12 rounded-full mx-auto flex items-center justify-center text-lg font-bold ${
+              reminderModal.type === 'success' ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'
+            }`}>
+              {reminderModal.type === 'success' ? '✓' : '!'}
+            </div>
+            <h3 className="text-base font-bold text-slate-900">
+              {reminderModal.type === 'success' ? 'Reminder Sent' : 'Notice'}
+            </h3>
+            <p className="text-xs text-slate-600">{reminderModal.message}</p>
+            <button
+              type="button"
+              onClick={() => setReminderModal({ open: false, type: 'success', message: '' })}
+              className="w-full rounded-xl bg-[#2E3192] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#23267a] cursor-pointer"
+            >
+              OK
+            </button>
           </div>
         </div>
       )}

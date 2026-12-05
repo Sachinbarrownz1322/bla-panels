@@ -45,6 +45,8 @@ function StatusBadge({ status }) {
     FAILED: 'bg-red-50 text-red-700 border-red-200',
     REJECTED: 'bg-red-50 text-red-700 border-red-200',
     CANCELLED: 'bg-rose-50 text-rose-700 border-rose-200',
+    SHIFTED_BATCH: 'bg-purple-50 text-purple-700 border-purple-200',
+    DISABLED: 'bg-slate-200 text-slate-700 border-slate-300',
   };
   return (
     <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${styles[s] || 'bg-slate-100 text-slate-700 border-slate-200'}`}>
@@ -70,6 +72,7 @@ export default function AdminFeesPage() {
   const [discounts, setDiscounts] = useState([]);
   const [overview, setOverview] = useState(null);
   const [overviewError, setOverviewError] = useState('');
+  const [regPayments, setRegPayments] = useState([]);
   const [refunds, setRefunds] = useState([]);
   const [refundPagination, setRefundPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 1 });
   const [refundSearch, setRefundSearch] = useState('');
@@ -79,6 +82,11 @@ export default function AdminFeesPage() {
   // Modals / forms
   const [payForm, setPayForm] = useState({ open: false, amountPaid: '', paymentMode: 'UPI', transactionRef: '', remarks: '', busy: false });
   const [reschedForm, setReschedForm] = useState({ open: false, installmentId: '', newDueDate: '', reason: '', busy: false });
+  const [cancelForm, setCancelForm] = useState({ open: false, reason: '', busy: false });
+  const [courseFilter, setCourseFilter] = useState('');
+  const [statusUpdateForm, setStatusUpdateForm] = useState({ status: 'ACTIVE', reason: '', busy: false });
+  const [kpiModal, setKpiModal] = useState(null);
+  const [alertModal, setAlertModal] = useState({ open: false, type: 'success', title: '', message: '', hint: '' });
   const [schedForm, setSchedForm] = useState({ open: false, rows: [{ amountDue: '', dueDate: '' }], busy: false });
 
   const loadEnrollments = useCallback(async (page = 1) => {
@@ -102,8 +110,12 @@ export default function AdminFeesPage() {
   const loadOverview = useCallback(async () => {
     setOverviewError('');
     try {
-      const res = await apiRequest('/fees/overview');
+      const [res, regRes] = await Promise.all([
+        apiRequest('/fees/overview'),
+        apiRequest('/fees/registration-payments').catch(() => ({ payments: [] })),
+      ]);
       setOverview(res?.overview || null);
+      setRegPayments(regRes?.payments || []);
     } catch (err) {
       setOverview(null);
       setOverviewError(err?.message || 'Failed to load financial overview.');
@@ -213,12 +225,17 @@ export default function AdminFeesPage() {
           installments: schedForm.rows.map((r) => ({ amountDue: Number(r.amountDue), dueDate: r.dueDate })),
         }),
       });
-      setToast({ type: 'success', text: 'Installment schedule created.' });
-      setSchedForm({ open: false, rows: [{ amountDue: '', dueDate: '' }], busy: false });
+      setAlertModal({
+        open: true,
+        type: 'success',
+        title: 'Installment Schedule Created!',
+        message: 'The installment schedule has been saved.',
+        hint: 'You can now view, reschedule, or send payment reminders for each installment.',
+      });
+      setSchedForm({ open: false, rows: [{ amountDue: '', dueDate: '' }], busy: false, error: '' });
       await loadDetail(selectedId);
     } catch (err) {
-      setToast({ type: 'error', text: err?.message || 'Failed to create schedule.' });
-      setSchedForm((p) => ({ ...p, busy: false }));
+      setSchedForm((p) => ({ ...p, busy: false, error: err?.message || 'Failed to create schedule.' }));
     }
   };
 
@@ -255,14 +272,28 @@ export default function AdminFeesPage() {
           <h1 className="text-2xl font-bold text-slate-900">Financial Management</h1>
           <p className="text-sm text-slate-600">Manage enrollment fee snapshots, installment schedules, collections, and approvals.</p>
         </div>
-        <button
-          type="button"
-          onClick={() => { loadEnrollments(pagination.page); loadDiscounts(); }}
-          className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-        >
-          <RefreshCw className="h-4 w-4" />
-          Refresh
-        </button>
+        <div className="flex items-center gap-2">
+          <a
+            href="/admin/fees/installments"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#0071BC] px-3.5 py-2 text-sm font-semibold text-white hover:bg-[#005a96]"
+          >
+            Installments
+          </a>
+          <a
+            href="/admin/fees/history"
+            className="inline-flex items-center gap-2 rounded-lg bg-[#2E3192] px-3.5 py-2 text-sm font-semibold text-white hover:bg-[#23267a]"
+          >
+            Payment History
+          </a>
+          <button
+            type="button"
+            onClick={() => { loadEnrollments(pagination.page); loadDiscounts(); }}
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+          >
+            <RefreshCw className="h-4 w-4" />
+            Refresh
+          </button>
+        </div>
       </div>
 
       {toast.text && (
@@ -279,26 +310,26 @@ export default function AdminFeesPage() {
         </div>
       ) : overview ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-xl border border-slate-200 bg-white p-4">
+          <button type="button" onClick={() => setKpiModal('enrollments')} className="text-left rounded-xl border border-slate-200 bg-white p-4 hover:border-[#2E3192] hover:shadow-sm transition cursor-pointer">
             <p className="text-xs font-medium text-slate-500">Total Enrollments</p>
             <p className="mt-1 text-2xl font-bold text-slate-900">{overview.totalEnrollments}</p>
             <p className="mt-1 text-xs text-slate-500">Active {overview.activeEnrollments} • Completed {overview.completedEnrollments} • Cancelled {overview.cancelledEnrollments}</p>
-          </div>
-          <div className="rounded-xl border border-slate-200 bg-white p-4">
+          </button>
+          <button type="button" onClick={() => setKpiModal('payable')} className="text-left rounded-xl border border-slate-200 bg-white p-4 hover:border-[#2E3192] hover:shadow-sm transition cursor-pointer">
             <p className="text-xs font-medium text-slate-500">Net Payable</p>
             <p className="mt-1 text-2xl font-bold text-slate-900">{formatINR(overview.netPayable)}</p>
             <p className="mt-1 text-xs text-slate-500">Orig {formatINR(overview.originalTotalPayable)} • Disc {formatINR(overview.approvedDiscounts)} • Late {formatINR(overview.approvedLateFees)}</p>
-          </div>
-          <div className="rounded-xl border border-slate-200 bg-white p-4">
+          </button>
+          <button type="button" onClick={() => setKpiModal('collected')} className="text-left rounded-xl border border-slate-200 bg-white p-4 hover:border-emerald-600 hover:shadow-sm transition cursor-pointer">
             <p className="text-xs font-medium text-slate-500">Total Collected</p>
             <p className="mt-1 text-2xl font-bold text-emerald-700">{formatINR(overview.totalSuccessfulPayments)}</p>
             <p className="mt-1 text-xs text-slate-500">Refunded: {formatINR(overview.totalRefunded)}</p>
-          </div>
-          <div className="rounded-xl border border-slate-200 bg-white p-4">
+          </button>
+          <button type="button" onClick={() => setKpiModal('outstanding')} className="text-left rounded-xl border border-slate-200 bg-white p-4 hover:border-[#2E3192] hover:shadow-sm transition cursor-pointer">
             <p className="text-xs font-medium text-slate-500">Outstanding Balance</p>
             <p className="mt-1 text-2xl font-bold text-[#2E3192]">{formatINR(overview.outstandingBalance)}</p>
             <p className="mt-1 text-xs text-slate-500">Pending: {overview.pendingDiscountRequests} disc • {overview.pendingRefundRequests} ref</p>
-          </div>
+          </button>
         </div>
       ) : null}
 
@@ -325,9 +356,51 @@ export default function AdminFeesPage() {
         >
           Refund Queue ({refundPagination.total})
         </button>
+        <button
+          type="button"
+          onClick={() => setTab('registration')}
+          className={`px-4 py-2 text-sm font-semibold ${tab === 'registration' ? 'border-b-2 border-[#2E3192] text-[#2E3192]' : 'text-slate-600'}`}
+        >
+          OTR / Registration Payments ({regPayments.length})
+        </button>
       </div>
 
-      {tab === 'enrollments' ? (
+      {tab === 'registration' ? (
+        <div className="rounded-xl border border-slate-200 bg-white overflow-hidden">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-slate-50 text-xs font-semibold uppercase text-slate-500">
+              <tr>
+                <th className="px-4 py-3">Student</th>
+                <th className="px-4 py-3">Email</th>
+                <th className="px-4 py-3">Phone</th>
+                <th className="px-4 py-3">Amount</th>
+                <th className="px-4 py-3">Paid On</th>
+                <th className="px-4 py-3">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {regPayments.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
+                    No OTR / Registration payments recorded yet.
+                  </td>
+                </tr>
+              ) : (
+                regPayments.map((p) => (
+                  <tr key={p._id} className="hover:bg-slate-50">
+                    <td className="px-4 py-3 font-medium text-slate-900">{p.name || '—'}</td>
+                    <td className="px-4 py-3 text-slate-600">{p.email || '—'}</td>
+                    <td className="px-4 py-3 text-slate-600">{p.phone || '—'}</td>
+                    <td className="px-4 py-3 font-semibold text-emerald-700">{formatINR(p.amount || 500)}</td>
+                    <td className="px-4 py-3 text-slate-600">{formatDate(p.paidAt)}</td>
+                    <td className="px-4 py-3"><StatusBadge status="PAID" /></td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      ) : tab === 'enrollments' ? (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           {/* Left: Search + Table */}
           <div className="space-y-4 lg:col-span-2">
@@ -350,7 +423,19 @@ export default function AdminFeesPage() {
                 <option value="">All Statuses</option>
                 <option value="ACTIVE">ACTIVE</option>
                 <option value="CANCELLED">CANCELLED</option>
+                <option value="SHIFTED_BATCH">SHIFTED BATCH</option>
+                <option value="DISABLED">DISABLED</option>
                 <option value="COMPLETED">COMPLETED</option>
+              </select>
+              <select
+                value={courseFilter}
+                onChange={(e) => setCourseFilter(e.target.value)}
+                className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+              >
+                <option value="">All Courses</option>
+                {[...new Set(items.map((e) => e.courseTitle).filter(Boolean))].map((course) => (
+                  <option key={course} value={course}>{course}</option>
+                ))}
               </select>
               <select
                 value={financialFilter}
@@ -477,31 +562,198 @@ export default function AdminFeesPage() {
                       Create Schedule
                     </button>
                   )}
+                  {detail.enrollmentFee?.status !== 'CANCELLED' ? (
+                    <button
+                      type="button"
+                      onClick={() => setCancelForm({ open: true, reason: '', busy: false })}
+                      className="inline-flex items-center gap-1 rounded-lg border border-rose-300 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+                    >
+                      Mark Left / Cancel
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          await apiRequest(`/fees/${selectedId}/restore`, { method: 'POST' });
+                          await Promise.all([loadEnrollments(), loadOverview(), loadDetail(selectedId)]);
+                        } catch (err) {
+                          setError(err?.message || 'Failed to restore enrollment fee.');
+                        }
+                      }}
+                      className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-100"
+                    >
+                      Restore / Reactivate
+                    </button>
+                  )}
                 </div>
+
+                {detail.enrollmentFee?.status !== 'ACTIVE' && detail.enrollmentFee?.cancellationReason && (
+                  <div className="rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-800">
+                    <strong>Status Note ({detail.enrollmentFee.status}):</strong> {detail.enrollmentFee.cancellationReason}
+                  </div>
+                )}
+
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-3 space-y-2">
+                  <label className="block text-xs font-semibold text-slate-700">Change Enrollment Status</label>
+                  <div className="flex flex-wrap gap-2">
+                    <select
+                      value={statusUpdateForm.status}
+                      onChange={(e) => setStatusUpdateForm((f) => ({ ...f, status: e.target.value }))}
+                      className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium"
+                    >
+                      <option value="ACTIVE">ACTIVE</option>
+                      <option value="CANCELLED">CANCELLED</option>
+                      <option value="SHIFTED_BATCH">SHIFTED BATCH</option>
+                      <option value="DISABLED">DISABLED</option>
+                    </select>
+                    <input
+                      type="text"
+                      value={statusUpdateForm.reason}
+                      onChange={(e) => setStatusUpdateForm((f) => ({ ...f, reason: e.target.value }))}
+                      placeholder="Reason / note (optional)"
+                      className="flex-1 min-w-[140px] rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                    />
+                    <button
+                      type="button"
+                      disabled={statusUpdateForm.busy}
+                      onClick={async () => {
+                        setStatusUpdateForm((f) => ({ ...f, busy: true }));
+                        try {
+                          await apiRequest(`/fees/${selectedId}/status`, {
+                            method: 'PATCH',
+                            body: JSON.stringify({
+                              status: statusUpdateForm.status,
+                              reason: statusUpdateForm.reason.trim(),
+                            }),
+                          });
+                          setStatusUpdateForm((f) => ({ ...f, reason: '', busy: false }));
+                          await Promise.all([loadEnrollments(), loadOverview(), loadDetail(selectedId)]);
+                        } catch (err) {
+                          setError(err?.message || 'Failed to update status.');
+                          setStatusUpdateForm((f) => ({ ...f, busy: false }));
+                        }
+                      }}
+                      className="rounded-lg bg-[#2E3192] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#23267a] disabled:opacity-50"
+                    >
+                      {statusUpdateForm.busy ? 'Updating...' : 'Update Status'}
+                    </button>
+                  </div>
+                </div>
+
+                {cancelForm.open && (
+                  <div className="space-y-2 rounded-lg border border-rose-200 bg-rose-50/60 p-3">
+                    <label className="block text-xs font-semibold text-rose-900">
+                      Reason / Note (e.g. Left training, Removed from batch, Fee unpaid)
+                    </label>
+                    <input
+                      type="text"
+                      value={cancelForm.reason}
+                      onChange={(e) => setCancelForm((f) => ({ ...f, reason: e.target.value }))}
+                      placeholder="Enter reason..."
+                      className="w-full rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs"
+                    />
+                    <div className="flex justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setCancelForm({ open: false, reason: '', busy: false })}
+                        className="rounded-lg border border-slate-300 bg-white px-3 py-1 text-xs font-semibold text-slate-600"
+                      >
+                        Close
+                      </button>
+                      <button
+                        type="button"
+                        disabled={cancelForm.busy || !cancelForm.reason.trim()}
+                        onClick={async () => {
+                          setCancelForm((f) => ({ ...f, busy: true }));
+                          try {
+                            await apiRequest(`/fees/${selectedId}/cancel`, {
+                              method: 'POST',
+                              body: JSON.stringify({ reason: cancelForm.reason.trim() }),
+                            });
+                            setCancelForm({ open: false, reason: '', busy: false });
+                            await Promise.all([loadEnrollments(), loadOverview(), loadDetail(selectedId)]);
+                          } catch (err) {
+                            setError(err?.message || 'Failed to cancel enrollment fee.');
+                            setCancelForm((f) => ({ ...f, busy: false }));
+                          }
+                        }}
+                        className="rounded-lg bg-rose-600 px-3 py-1 text-xs font-semibold text-white disabled:opacity-50"
+                      >
+                        {cancelForm.busy ? 'Saving...' : 'Confirm Cancel'}
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {/* Installments */}
                 <div className="space-y-2">
-                  <h3 className="text-xs font-semibold uppercase text-slate-500">Installments</h3>
-                  {(detail.installments || []).map((inst) => (
-                    <div key={inst._id} className="flex items-center justify-between rounded-lg border border-slate-100 p-2 text-xs">
-                      <div>
-                        <span className="font-semibold">#{inst.installmentNumber}</span> • {formatDate(inst.dueDate)}
-                        <div className="text-slate-500">Due {formatINR(inst.amountDue)} • Paid {formatINR(inst.amountPaid)}</div>
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-xs font-semibold uppercase text-slate-500">Installments ({(detail.installments || []).length})</h3>
+                    <a href="/admin/fees/installments" className="text-xs font-semibold text-[#0071BC] hover:underline">
+                      View All Installments →
+                    </a>
+                  </div>
+                  {(detail.installments || []).length === 0 ? (
+                    detail.summary?.outstandingBalance <= 0 ? (
+                      <p className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-center text-xs font-semibold text-emerald-700">
+                        ✓ Full fee paid (₹0 outstanding). No installment schedule needed.
+                      </p>
+                    ) : (
+                      <p className="rounded-lg border border-dashed border-slate-200 p-3 text-center text-xs text-slate-500">
+                        No installments created yet. Click <strong>+ Create Schedule</strong> above to split the fee into installments.
+                      </p>
+                    )
+                  ) : (
+                    (detail.installments || []).map((inst) => (
+                      <div key={inst._id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-slate-50/50 p-2.5 text-xs">
+                        <div>
+                          <span className="font-bold text-slate-900">Installment #{inst.installmentNumber}</span> • Due {formatDate(inst.dueDate)}
+                          <div className="text-slate-600">Due {formatINR(inst.amountDue)} • Paid {formatINR(inst.amountPaid)}</div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <StatusBadge status={inst.status} />
+                          {!['PAID', 'CANCELLED'].includes(inst.status) && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => setReschedForm({ open: true, installmentId: inst._id, newDueDate: '', reason: '', busy: false })}
+                                className="rounded border border-slate-300 bg-white px-2 py-1 text-[11px] font-semibold text-[#2E3192] hover:bg-slate-50"
+                              >
+                                Reschedule
+                              </button>
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  try {
+                                    const res = await apiRequest(`/fees/installments/${inst._id}/remind`, { method: 'POST' });
+                                    setAlertModal({
+                                      open: true,
+                                      type: 'success',
+                                      title: 'Reminder Sent!',
+                                      message: res.message || 'Installment reminder email sent.',
+                                      hint: 'Student can now pay this installment directly from Student Panel → Fees & Payments.',
+                                    });
+                                  } catch (err) {
+                                    setAlertModal({
+                                      open: true,
+                                      type: 'error',
+                                      title: 'Could Not Send Reminder',
+                                      message: err?.message || 'Failed to send reminder.',
+                                      hint: 'Please check if the student email is valid and the installment is still unpaid.',
+                                    });
+                                  }
+                                }}
+                                className="rounded bg-[#0071BC] px-2 py-1 text-[11px] font-semibold text-white hover:bg-[#005a96]"
+                              >
+                                Send Reminder
+                              </button>
+                            </>
+                          )}
+                        </div>
                       </div>
-                      <div className="flex items-center gap-2">
-                        <StatusBadge status={inst.status} />
-                        {!['PAID', 'CANCELLED'].includes(inst.status) && (
-                          <button
-                            type="button"
-                            onClick={() => setReschedForm({ open: true, installmentId: inst._id, newDueDate: '', reason: '', busy: false })}
-                            className="text-[#2E3192] underline"
-                          >
-                            Reschedule
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  ))}
+                    ))
+                  )}
                 </div>
               </div>
             ) : null}
@@ -648,6 +900,11 @@ export default function AdminFeesPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <form onSubmit={handleCreateSchedule} className="w-full max-w-md space-y-3 rounded-xl bg-white p-5">
             <h3 className="text-lg font-semibold">Create Installment Schedule</h3>
+            {schedForm.error && (
+              <div className="rounded-lg border border-rose-200 bg-rose-50 p-2.5 text-xs font-medium text-rose-700">
+                {schedForm.error}
+              </div>
+            )}
             {schedForm.rows.map((row, idx) => (
               <div key={idx} className="flex gap-2">
                 <input type="number" required min="1" placeholder="Amount" value={row.amountDue} onChange={(e) => {
@@ -668,6 +925,90 @@ export default function AdminFeesPage() {
               <button type="submit" disabled={schedForm.busy} className="rounded bg-[#2E3192] px-4 py-1.5 text-sm font-semibold text-white">{schedForm.busy ? 'Creating...' : 'Create'}</button>
             </div>
           </form>
+        </div>
+      )}
+      {kpiModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+          <div className="w-full max-w-3xl max-h-[80vh] flex flex-col rounded-xl bg-white shadow-xl border border-slate-200">
+            <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
+              <h2 className="text-base font-bold text-slate-900">
+                {kpiModal === 'enrollments' && 'All Enrollments Breakdown'}
+                {kpiModal === 'payable' && 'Net Payable Breakdown'}
+                {kpiModal === 'collected' && 'Total Collected Breakdown'}
+                {kpiModal === 'outstanding' && 'Outstanding Balance Breakdown'}
+              </h2>
+              <button type="button" onClick={() => setKpiModal(null)} className="rounded-lg border px-3 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50">
+                Close
+              </button>
+            </div>
+            <div className="overflow-y-auto p-5">
+              <table className="w-full text-left text-xs sm:text-sm">
+                <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+                  <tr>
+                    <th className="px-3 py-2">Student</th>
+                    <th className="px-3 py-2">Course</th>
+                    <th className="px-3 py-2">Payable</th>
+                    <th className="px-3 py-2">Paid</th>
+                    <th className="px-3 py-2">Outstanding</th>
+                    <th className="px-3 py-2">Status</th>
+                    <th className="px-3 py-2">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {items
+                    .filter((r) => (kpiModal === 'outstanding' ? Number(r.outstandingBalance) > 0 && r.status === 'ACTIVE' : kpiModal === 'collected' ? Number(r.totalSuccessfulPayments) > 0 : true))
+                    .map((r) => (
+                      <tr key={r._id} className="hover:bg-slate-50">
+                        <td className="px-3 py-2 font-medium text-slate-900">{r.student?.name || '—'}</td>
+                        <td className="px-3 py-2 text-slate-600">{r.courseTitle || '—'}</td>
+                        <td className="px-3 py-2">{formatINR(r.netPayable)}</td>
+                        <td className="px-3 py-2 text-emerald-700 font-semibold">{formatINR(r.totalSuccessfulPayments)}</td>
+                        <td className="px-3 py-2 text-[#2E3192] font-semibold">{formatINR(r.outstandingBalance)}</td>
+                        <td className="px-3 py-2"><StatusBadge status={r.status} /></td>
+                        <td className="px-3 py-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setTab('enrollments');
+                              setSelectedId(r._id);
+                              setKpiModal(null);
+                            }}
+                            className="text-xs font-semibold text-[#2E3192] hover:underline"
+                          >
+                            Manage
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+      {alertModal.open && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+          <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-2xl space-y-3">
+            <div className={`mx-auto flex h-12 w-12 items-center justify-center rounded-full text-lg font-bold ${
+              alertModal.type === 'success' ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'
+            }`}>
+              {alertModal.type === 'success' ? '✓' : '!'}
+            </div>
+            <h3 className="text-base font-bold text-slate-900">{alertModal.title}</h3>
+            <p className="text-xs text-slate-600">{alertModal.message}</p>
+            {alertModal.hint && (
+              <div className="rounded-lg bg-slate-50 border border-slate-200 p-2.5 text-[11px] text-slate-600">
+                <strong>Hint:</strong> {alertModal.hint}
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => setAlertModal({ open: false, type: 'success', title: '', message: '', hint: '' })}
+              className="w-full rounded-xl bg-[#2E3192] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#23267a]"
+            >
+              OK
+            </button>
+          </div>
         </div>
       )}
     </div>

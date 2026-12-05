@@ -77,6 +77,7 @@ export default function StudentFeesPage() {
   const [installments, setInstallments] = useState([]);
   const [history, setHistory] = useState([]);
   const [studentInfo, setStudentInfo] = useState(null);
+  const [paymentPlan, setPaymentPlan] = useState('onetime');
 
   const [loading, setLoading] = useState(true);
   const [summaryLoading, setSummaryLoading] = useState(false);
@@ -154,7 +155,7 @@ export default function StudentFeesPage() {
         name: 'BLA',
         description: 'Training Registration Fee (₹500)',
         order_id: orderRes.orderId,
-        prefill: { name: studentInfo?.name || '', email: studentInfo?.email || '' },
+        prefill: { name: studentInfo?.name || '', email: studentInfo?.email || '', contact: studentInfo?.phone || '' },
         handler: async (response) => {
           try {
             await apiRequest('/fees/registration/razorpay/verify', {
@@ -223,6 +224,7 @@ export default function StudentFeesPage() {
         prefill: {
           name: studentInfo?.name || '',
           email: studentInfo?.email || '',
+          contact: studentInfo?.phone || '',
         },
         handler: async (response) => {
           try {
@@ -326,12 +328,12 @@ export default function StudentFeesPage() {
           </div>
           <div className="flex items-center gap-3">
             <StatusBadge status={studentInfo.registrationFeePaid ? 'PAID' : 'PENDING'} />
-            {!studentInfo.registrationFeePaid && enrollments.length > 0 && (
+            {!studentInfo.registrationFeePaid && (
               <button
                 type="button"
                 disabled={payState.busy}
                 onClick={handlePayRegistrationFee}
-                className="rounded-lg bg-[#2E3192] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#23267a] disabled:opacity-50"
+                className="rounded-lg bg-[#2E3192] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#23267a] disabled:opacity-50 cursor-pointer"
               >
                 Pay ₹500
               </button>
@@ -402,6 +404,97 @@ export default function StudentFeesPage() {
               <div className="rounded-xl border border-slate-200 bg-white p-4">
                 <p className="text-xs font-medium text-slate-500">Outstanding Balance</p>
                 <p className="mt-1 text-2xl font-bold text-[#2E3192]">{formatINR(summary.outstandingBalance)}</p>
+              </div>
+            </div>
+          ) : null}
+
+          {/* Simple One-Time vs Installment Choice */}
+          {summary && summary.outstandingBalance > 0 && (
+            <div className="rounded-xl border border-slate-200 bg-white p-5 space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="text-base font-bold text-slate-900">Choose Your Payment Option</h2>
+                  <p className="text-xs text-slate-500">Pay in one go to save more, or continue with installments.</p>
+                </div>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setPaymentPlan('onetime')}
+                    className={`rounded-lg px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
+                      paymentPlan === 'onetime'
+                        ? 'bg-emerald-600 text-white shadow-sm'
+                        : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    One-Time Payment (Save 10%)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPaymentPlan(paymentPlan === 'installments' ? 'installments' : 'installment_confirm')}
+                    className={`rounded-lg px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
+                      paymentPlan !== 'onetime'
+                        ? 'bg-[#2E3192] text-white shadow-sm'
+                        : 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50'
+                    }`}
+                  >
+                    Pay in Installments
+                  </button>
+                </div>
+              </div>
+
+              {paymentPlan === 'onetime' && (
+                <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4">
+                  <div className="space-y-1">
+                    <span className="inline-block rounded-full bg-emerald-600 px-2.5 py-0.5 text-[11px] font-bold text-white">
+                      RECOMMENDED • 10% INSTANT DISCOUNT
+                    </span>
+                    <p className="text-sm font-bold text-slate-900">
+                      Pay {formatINR(Math.round(summary.outstandingBalance * 0.9))} instead of{' '}
+                      <span className="line-through text-slate-400">{formatINR(summary.outstandingBalance)}</span>
+                    </p>
+                    <p className="text-xs text-emerald-800">
+                      You save <strong>{formatINR(Math.round(summary.outstandingBalance * 0.1))}</strong> on one-time full payment!
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={payState.busy}
+                    onClick={() => handlePayNow({ amount: summary.outstandingBalance })}
+                    className="rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
+                  >
+                    {payState.busy ? 'Processing...' : `Pay Full Amount (${formatINR(summary.outstandingBalance)})`}
+                  </button>
+                </div>
+              )}
+
+              {paymentPlan === 'installment_confirm' && (
+                <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
+                  <div className="space-y-1">
+                    <p className="text-sm font-bold text-amber-900">Are you sure you want to pay in installments?</p>
+                    <p className="text-xs text-amber-800">
+                      With One-Time Payment, you get <strong>10% OFF ({formatINR(Math.round(summary.outstandingBalance * 0.1))} saved)</strong>.
+                    </p>
+                  </div>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPaymentPlan('onetime')}
+                      className="rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-700 cursor-pointer"
+                    >
+                      Switch to One-Time (Save 10%)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPaymentPlan('installments')}
+                      className="rounded-lg border border-amber-400 bg-white px-3.5 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100 cursor-pointer"
+                    >
+                      Yes, Show Installments
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
                 {summary.unallocatedCredit > 0 && (
                   <p className="mt-1 text-xs text-indigo-600">Unallocated Credit: {formatINR(summary.unallocatedCredit)}</p>
                 )}
@@ -516,7 +609,6 @@ export default function StudentFeesPage() {
                   <th className="px-4 py-3">Mode</th>
                   <th className="px-4 py-3">Amount</th>
                   <th className="px-4 py-3">Status</th>
-                  <th className="px-4 py-3 text-right">Receipt</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -528,18 +620,6 @@ export default function StudentFeesPage() {
                     <td className="px-4 py-3 text-slate-600">{row.paymentMode}</td>
                     <td className="px-4 py-3 font-semibold text-slate-900">{formatINR(row.amountPaid)}</td>
                     <td className="px-4 py-3"><StatusBadge status={row.status} /></td>
-                    <td className="px-4 py-3 text-right">
-                      {row.status === 'PAID' && (
-                        <a
-                          href={`${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api'}/fees/receipt/${row._id}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-xs font-semibold text-[#2E3192] underline"
-                        >
-                          Download PDF
-                        </a>
-                      )}
-                    </td>
                   </tr>
                 ))}
               </tbody>
