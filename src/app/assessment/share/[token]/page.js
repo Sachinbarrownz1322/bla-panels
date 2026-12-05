@@ -14,6 +14,7 @@ export default function SharedAssessmentPage() {
   const [assessment, setAssessment] = useState(null);
   const [questionCount, setQuestionCount] = useState(0);
   const [authenticated, setAuthenticated] = useState(false);
+  const [starting, setStarting] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -33,6 +34,21 @@ export default function SharedAssessmentPage() {
           setAuthenticated(false);
         }
       } catch (err) {
+        if (err.data?.code === 'ASSESSMENT_DISABLED') {
+          try {
+            const auth = await apiRequest('/auth/me');
+            if (auth.user?.roleName === 'STUDENT') {
+              const resumed = await apiRequest(`/assessments/share/${encodeURIComponent(token)}/start`, { method: 'POST' });
+              if (active) {
+                window.location.href = `/assessment/${resumed.assessment._id}?shareToken=${encodeURIComponent(token)}`;
+              }
+              return;
+            }
+          } catch (resumeError) {
+            if (active) setError(resumeError.message || err.message || 'This assessment link is unavailable');
+            return;
+          }
+        }
         if (active) setError(err.message || 'This assessment link is unavailable');
       } finally {
         if (active) setLoading(false);
@@ -69,6 +85,19 @@ export default function SharedAssessmentPage() {
       </div>
     );
   }
+
+  const continueToAssessment = async () => {
+    setStarting(true);
+    setError('');
+    try {
+      await apiRequest(`/assessments/share/${encodeURIComponent(token)}/start`, { method: 'POST' });
+      window.location.href = `/assessment/${assessment._id}?shareToken=${encodeURIComponent(token)}`;
+    } catch (err) {
+      setError(err.message || 'Could not start this assessment');
+    } finally {
+      setStarting(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4 sm:p-6">
@@ -116,16 +145,18 @@ export default function SharedAssessmentPage() {
         </div>
 
         {authenticated ? (
-          <Link
-            href={`/assessment/${assessment._id}`}
+          <button
+            type="button"
+            onClick={continueToAssessment}
+            disabled={starting}
             className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#2E3192] px-5 py-3 text-xs font-bold text-white hover:bg-[#0071BC]"
           >
             <PlayCircle className="h-4 w-4" />
-            Continue to Assessment
-          </Link>
+            {starting ? 'Starting...' : 'Continue to Assessment'}
+          </button>
         ) : (
           <a
-            href={`${WEBSITE_BASE_URL}/login?mode=student&next=/assessment/${assessment._id}`}
+            href={`${WEBSITE_BASE_URL}/login?mode=student&next=${encodeURIComponent(`/assessment/${assessment._id}?shareToken=${token}`)}`}
             className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#2E3192] px-5 py-3 text-xs font-bold text-white hover:bg-[#0071BC]"
           >
             <ShieldCheck className="h-4 w-4" />

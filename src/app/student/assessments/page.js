@@ -68,6 +68,7 @@ export default function StudentAssessmentsPage() {
             const sub = a.mySubmission;
             const isCompleted = sub && sub.status !== 'IN_PROGRESS';
             const isInProgress = sub && sub.status === 'IN_PROGRESS';
+            const isDisabled = a.isEnabled === false;
 
             return (
               <div
@@ -130,13 +131,25 @@ export default function StudentAssessmentsPage() {
                         </span>
                       )}
                     </div>
+                  ) : isInProgress ? (
+                    <Link
+                      href={`/assessment/${a._id}`}
+                      className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#2E3192] hover:bg-[#0071BC] text-white text-xs font-semibold transition"
+                    >
+                      <PlayCircle className="w-4 h-4" />
+                      <span>Resume Assessment</span>
+                    </Link>
+                  ) : isDisabled ? (
+                    <span className="text-xs font-medium text-rose-600">
+                      Assessment disabled — new attempts cannot be started.
+                    </span>
                   ) : a.status === 'LIVE' ? (
                     <Link
                       href={`/assessment/${a._id}`}
                       className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-[#2E3192] hover:bg-[#0071BC] text-white text-xs font-semibold transition"
                     >
                       <PlayCircle className="w-4 h-4" />
-                      <span>{isInProgress ? 'Resume Assessment' : 'Start Proctored Assessment'}</span>
+                      <span>Start Proctored Assessment</span>
                     </Link>
                   ) : (
                     <span className="text-xs text-slate-400 font-medium">

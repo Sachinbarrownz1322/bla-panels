@@ -18,6 +18,7 @@ export default function PortalShell({
   const pathname = usePathname();
   const [user, setUser] = useState(null);
   const [checking, setChecking] = useState(true);
+  const [authError, setAuthError] = useState('');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
@@ -34,6 +35,29 @@ export default function PortalShell({
       .catch(() => { });
   };
 
+  const checkSession = async () => {
+    setChecking(true);
+    setAuthError('');
+    try {
+      const res = await apiRequest('/auth/me');
+      const u = res.user;
+      if (allowedRoles && !allowedRoles.includes(u.roleName)) {
+        window.location.href = `${WEBSITE_BASE_URL}/login`;
+        return;
+      }
+      setUser(u);
+      setChecking(false);
+      loadNotifications();
+    } catch (error) {
+      if (error.status === 401) {
+        window.location.href = `${WEBSITE_BASE_URL}/login`;
+        return;
+      }
+      setAuthError(error.message || 'Unable to verify your session. Please try again.');
+      setChecking(false);
+    }
+  };
+
   useEffect(() => {
     let active = true;
     apiRequest('/auth/me')
@@ -48,9 +72,14 @@ export default function PortalShell({
         setChecking(false);
         loadNotifications();
       })
-      .catch(() => {
+      .catch((error) => {
         if (!active) return;
-        window.location.href = `${WEBSITE_BASE_URL}/login`;
+        if (error.status === 401) {
+          window.location.href = `${WEBSITE_BASE_URL}/login`;
+          return;
+        }
+        setAuthError(error.message || 'Unable to verify your session. Please try again.');
+        setChecking(false);
       });
     return () => {
       active = false;
@@ -89,10 +118,40 @@ export default function PortalShell({
     );
   }
 
+  if (authError) {
+    return (
+      <main className="min-h-screen bg-[#E9EFF8] flex items-center justify-center p-6">
+        <section className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-7 text-center shadow-sm" role="alert">
+          <h1 className="text-lg font-bold text-[#2E3192]">Unable to open your portal</h1>
+          <p className="mt-2 text-sm text-slate-600">{authError}</p>
+          <button
+            type="button"
+            onClick={checkSession}
+            className="mt-5 rounded-xl bg-[#0071BC] px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-[#005a96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071BC] focus-visible:ring-offset-2"
+          >
+            Try again
+          </button>
+        </section>
+      </main>
+    );
+  }
+
+  const avatarUrl = user?.profilePhotoUrl ? resolveCmsMediaUrl(user.profilePhotoUrl) : '';
+  const avatarNeedsCredentials = avatarUrl.includes('/uploads/profile-photos/');
+
   return (
     <div className="h-screen overflow-hidden flex bg-slate-50 text-slate-900">
+      {sidebarOpen && (
+        <button
+          type="button"
+          aria-label="Close navigation menu"
+          onClick={() => setSidebarOpen(false)}
+          className="fixed inset-0 z-30 bg-slate-950/50 lg:hidden"
+        />
+      )}
       {/* Sidebar */}
       <aside
+        aria-label="Portal navigation"
         className={`fixed inset-y-0 left-0 z-40 w-64 h-screen bg-gradient-to-b from-[#2E3192] via-[#26297d] to-[#1b1d5e] text-white flex flex-col shrink-0 shadow-xl transition-transform lg:static lg:translate-x-0 ${sidebarOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
       >
@@ -107,14 +166,14 @@ export default function PortalShell({
             </div>
             <p className="text-[11px] text-sky-200 font-semibold mt-1.5 truncate">{title}</p>
           </div>
-          <button onClick={() => setSidebarOpen(false)} className="lg:hidden text-white/80 shrink-0">
+          <button type="button" aria-label="Close navigation menu" onClick={() => setSidebarOpen(false)} className="lg:hidden text-white/80 shrink-0 rounded-lg p-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
             <X className="w-5 h-5" />
           </button>
         </div>
 
         <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
           {navItems.map((item) => {
-            const active = pathname === item.href;
+            const active = pathname === item.href || (item.href !== '/' && pathname.startsWith(`${item.href}/`));
             return (
               <Link
                 key={item.href}
@@ -152,12 +211,12 @@ export default function PortalShell({
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-6 py-3.5 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <button onClick={() => setSidebarOpen(true)} className="lg:hidden text-slate-700">
+        <header className="sticky top-0 z-30 bg-white/90 backdrop-blur-md border-b border-slate-200/80 px-4 sm:px-6 py-3.5 flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <button type="button" aria-label="Open navigation menu" aria-expanded={sidebarOpen} onClick={() => setSidebarOpen(true)} className="lg:hidden text-slate-700 rounded-lg p-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0071BC]">
               <Menu className="w-5 h-5" />
             </button>
-            <h2 className="text-sm font-bold text-[#2E3192]">
+            <h2 className="truncate text-xs sm:text-sm font-bold text-[#2E3192]">
               Welcome{' '}
               {user?.roleName === 'SUPER_ADMIN'
                 ? 'Super Admin'
@@ -171,10 +230,10 @@ export default function PortalShell({
               {user?.name ? `, ${user.name}` : ''}
             </h2>
           </div>
-          <div className="flex items-center gap-4">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-4">
             <div className="hidden h-9 w-9 items-center justify-center overflow-hidden rounded-full bg-[#2E3192] text-xs font-bold text-white sm:flex">
               {user?.profilePhotoUrl ? (
-                  <img src={resolveCmsMediaUrl(user.profilePhotoUrl)} alt="" className="h-full w-full object-cover" />
+                  <img src={avatarUrl} crossOrigin={avatarNeedsCredentials ? 'use-credentials' : undefined} alt="" className="h-full w-full object-cover" />
               ) : (
                   user?.name?.trim()?.[0]?.toUpperCase() || 'U'
               )}
@@ -185,7 +244,7 @@ export default function PortalShell({
                   setNotifOpen((prev) => !prev);
                   if (!notifOpen) loadNotifications();
                 }}
-                className="relative p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 transition"
+                className="relative rounded-xl bg-slate-100 p-2 hover:bg-slate-200 text-slate-700 transition"
                 title="Notifications"
               >
                 <Bell className="w-4 h-4" />
@@ -197,7 +256,7 @@ export default function PortalShell({
               </button>
 
               {notifOpen && (
-                <div className="absolute right-0 mt-2 w-80 bg-white rounded-2xl border border-slate-200 shadow-lg z-50 overflow-hidden">
+                <div className="absolute right-0 mt-2 w-[min(20rem,calc(100vw-2rem))] bg-white rounded-2xl border border-slate-200 shadow-lg z-50 overflow-hidden">
                   <div className="px-4 py-3 border-b border-slate-100 flex items-center justify-between">
                     <span className="text-xs font-bold text-[#2E3192]">Notifications</span>
                     {unreadCount > 0 && (
@@ -247,7 +306,7 @@ export default function PortalShell({
 
             <a
               href={WEBSITE_BASE_URL}
-              className="text-xs font-semibold text-[#0071BC] hover:underline"
+              className="hidden text-xs font-semibold text-[#0071BC] hover:underline sm:inline"
             >
               ← Back to Public Website
             </a>

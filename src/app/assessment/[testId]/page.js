@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, useRef, useCallback } from 'react';
-import { useParams } from 'next/navigation';
+import { useParams, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import BrandLoader from '../../../components/shared/BrandLoader';
 import {
@@ -23,12 +23,15 @@ function formatTime(seconds) {
 
 export default function ExamRunnerPage() {
   const { testId } = useParams();
+  const searchParams = useSearchParams();
+  const shareToken = searchParams.get('shareToken') || '';
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [assessment, setAssessment] = useState(null);
   const [questions, setQuestions] = useState([]);
   const [answers, setAnswers] = useState({});
+  const [answerSaveStates, setAnswerSaveStates] = useState({});
   const [currentIndex, setCurrentIndex] = useState(0);
   const [remainingSeconds, setRemainingSeconds] = useState(0);
   const [proctorFlags, setProctorFlags] = useState({ tabSwitchCount: 0, fullScreenExits: 0 });
@@ -38,6 +41,7 @@ export default function ExamRunnerPage() {
 
   const submittedRef = useRef(false);
   const answersRef = useRef({});
+  const answerSaveRequestIds = useRef({});
 
   useEffect(() => {
     answersRef.current = answers;
@@ -53,7 +57,7 @@ export default function ExamRunnerPage() {
           questionId,
           selectedOption,
         }));
-        const res = await apiRequest(`/assessments/${testId}/submit`, {
+        const res = await apiRequest(`/assessments/${testId}/submit${shareToken ? `?shareToken=${encodeURIComponent(shareToken)}` : ''}`, {
           method: 'POST',
           body: JSON.stringify({ answers: answerPayload, autoSubmitted: auto }),
         });
@@ -68,7 +72,7 @@ export default function ExamRunnerPage() {
         setSubmitting(false);
       }
     },
-    [testId]
+    [testId, shareToken]
   );
 
   // Initialize / Resume exam session
@@ -83,7 +87,12 @@ export default function ExamRunnerPage() {
       }
 
       try {
-        const res = await apiRequest(`/assessments/${testId}/start`, { method: 'POST' });
+        const res = await apiRequest(
+          shareToken
+            ? `/assessments/share/${encodeURIComponent(shareToken)}/start`
+            : `/assessments/${testId}/start`,
+          { method: 'POST' }
+        );
         if (!active) return;
         setAssessment(res.assessment);
         setQuestions(res.questions || []);
@@ -110,7 +119,7 @@ export default function ExamRunnerPage() {
     return () => {
       active = false;
     };
-  }, [testId]);
+  }, [testId, shareToken]);
 
   // Countdown Timer
   useEffect(() => {
@@ -139,7 +148,7 @@ export default function ExamRunnerPage() {
     const handleVisibility = () => {
       if (document.hidden && !submittedRef.current) {
         setWarningMsg('Tab switch detected and logged for proctoring review.');
-        apiRequest(`/assessments/${testId}/proctor`, {
+        apiRequest(`/assessments/${testId}/proctor${shareToken ? `?shareToken=${encodeURIComponent(shareToken)}` : ''}`, {
           method: 'POST',
           body: JSON.stringify({ type: 'TAB_SWITCH' }),
         })
@@ -151,7 +160,7 @@ export default function ExamRunnerPage() {
     const handleFullscreen = () => {
       if (!document.fullscreenElement && !submittedRef.current) {
         setWarningMsg('Fullscreen exited. Please remain in fullscreen mode.');
-        apiRequest(`/assessments/${testId}/proctor`, {
+        apiRequest(`/assessments/${testId}/proctor${shareToken ? `?shareToken=${encodeURIComponent(shareToken)}` : ''}`, {
           method: 'POST',
           body: JSON.stringify({ type: 'FULLSCREEN_EXIT' }),
         })
@@ -166,18 +175,29 @@ export default function ExamRunnerPage() {
       document.removeEventListener('visibilitychange', handleVisibility);
       document.removeEventListener('fullscreenchange', handleFullscreen);
     };
-  }, [loading, result, assessment, testId]);
+  }, [loading, result, assessment, testId, shareToken]);
 
   const handleSelectOption = async (questionId, optionKey) => {
     setAnswers((prev) => ({ ...prev, [questionId]: optionKey }));
+    const requestId = (answerSaveRequestIds.current[questionId] || 0) + 1;
+    answerSaveRequestIds.current[questionId] = requestId;
+    setAnswerSaveStates((prev) => ({ ...prev, [questionId]: { status: 'saving' } }));
     try {
-      await apiRequest(`/assessments/${testId}/answer`, {
+      await apiRequest(`/assessments/${testId}/answer${shareToken ? `?shareToken=${encodeURIComponent(shareToken)}` : ''}`, {
         method: 'PATCH',
         body: JSON.stringify({ questionId, selectedOption: optionKey }),
       });
+      if (answerSaveRequestIds.current[questionId] === requestId) {
+        setAnswerSaveStates((prev) => ({ ...prev, [questionId]: { status: 'saved' } }));
+      }
     } catch (err) {
       if (err.data?.autoSubmitted) {
         submitExam(true);
+      } else if (answerSaveRequestIds.current[questionId] === requestId) {
+        setAnswerSaveStates((prev) => ({
+          ...prev,
+          [questionId]: { status: 'failed', message: err.message || 'Unable to save your answer. Please retry.' },
+        }));
       }
     }
   };
@@ -265,12 +285,12 @@ export default function ExamRunnerPage() {
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
       {/* Exam Top Bar */}
-      <header className="bg-[#2E3192] text-white px-6 py-3.5 flex flex-wrap items-center justify-between gap-4">
-        <div>
+      <header className="bg-[#2E3192] text-white px-4 py-3.5 sm:px-6 flex flex-wrap items-center justify-between gap-4">
+        <div className="min-w-0 flex-1 sm:flex-initial">
           <p className="text-xs text-sky-200 font-mono">{assessment?.code}</p>
-          <h1 className="text-sm font-bold">{assessment?.title}</h1>
+          <h1 className="text-sm font-bold break-words">{assessment?.title}</h1>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-4">
           <button
             onClick={enterFullscreen}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold"
@@ -345,8 +365,9 @@ export default function ExamRunnerPage() {
                     <button
                       key={opt.optionKey}
                       type="button"
+                      disabled={answerSaveStates[currentQuestion._id]?.status === 'saving'}
                       onClick={() => handleSelectOption(currentQuestion._id, opt.optionKey)}
-                      className={`w-full text-left px-4 py-3 rounded-xl border text-xs transition flex items-center gap-3 ${
+                      className={`w-full text-left px-3 py-3 sm:px-4 rounded-xl border text-xs transition flex items-center gap-3 disabled:cursor-wait disabled:opacity-70 ${
                         selected
                           ? 'bg-sky-50 border-[#0071BC] text-[#2E3192] font-bold shadow-sm'
                           : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
@@ -363,6 +384,26 @@ export default function ExamRunnerPage() {
                     </button>
                   );
                 })}
+              </div>
+              <div className="min-h-5 text-xs" aria-live="polite">
+                {answerSaveStates[currentQuestion._id]?.status === 'saving' && (
+                  <p className="text-slate-500">Saving your answer…</p>
+                )}
+                {answerSaveStates[currentQuestion._id]?.status === 'saved' && (
+                  <p className="text-emerald-700">Answer saved.</p>
+                )}
+                {answerSaveStates[currentQuestion._id]?.status === 'failed' && (
+                  <div className="flex flex-wrap items-center gap-2 text-rose-700">
+                    <span>{answerSaveStates[currentQuestion._id].message}</span>
+                    <button
+                      type="button"
+                      onClick={() => handleSelectOption(currentQuestion._id, answers[currentQuestion._id])}
+                      className="font-bold underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-600"
+                    >
+                      Retry save
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           )}

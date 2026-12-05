@@ -133,6 +133,7 @@ export default function AccountSettings() {
   }, [selectedPhoto]);
 
   const imageUrl = photoPreview || resolveCmsMediaUrl(profile?.profilePhotoUrl);
+  const photoNeedsCredentials = imageUrl.includes('/uploads/profile-photos/');
   useEffect(() => {
     setPhotoLoadFailed(false);
   }, [imageUrl]);
@@ -289,6 +290,7 @@ export default function AccountSettings() {
             {imageUrl && !photoLoadFailed ? (
               <img
                 src={imageUrl}
+                crossOrigin={photoNeedsCredentials ? 'use-credentials' : undefined}
                 alt={`${profile.name} profile`}
                 onError={() => setPhotoLoadFailed(true)}
                 className="h-24 w-24 rounded-full border-4 border-white object-cover shadow-md"

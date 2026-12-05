@@ -13,6 +13,21 @@
     background-color: #0071bc;
     color: #ffffff;
   }
+  :focus-visible {
+    outline: 2px solid #0071bc;
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 /* Borderless soft-tinted cards & subtle shadow buttons across all panels */
