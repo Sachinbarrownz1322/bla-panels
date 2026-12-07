@@ -495,12 +495,6 @@ export default function StudentFeesPage() {
               )}
             </div>
           )}
-                {summary.unallocatedCredit > 0 && (
-                  <p className="mt-1 text-xs text-indigo-600">Unallocated Credit: {formatINR(summary.unallocatedCredit)}</p>
-                )}
-              </div>
-            </div>
-          ) : null}
 
           {/* Quick Payment Box */}
           {summary && summary.outstandingBalance > 0 && summary.enrollmentFee?.status === 'ACTIVE' && (
