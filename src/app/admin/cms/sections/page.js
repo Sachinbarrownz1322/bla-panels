@@ -138,6 +138,24 @@ const SECTION_DEFS = [
       { name: 'hours', label: 'Working Hours', type: 'text', placeholder: 'Open Mon–Sat: 9:00 AM – 7:00 PM' },
     ],
   },
+  {
+    key: 'home_tech_stack',
+    label: 'Home — Industry-Ready Tech Stack',
+    fields: [
+      { name: 'heading', label: 'Section Heading', type: 'text', placeholder: 'Industry-Ready Technology Stack' },
+      { name: 'subtitle', label: 'Section Subtitle', type: 'textarea', placeholder: 'Barrownz Learning Academy equips students with modern engineering frameworks...' },
+      { name: 'itemsJson', label: 'Tech Stack Cards JSON ([{"category":"Web","name":"HTML5 & CSS3","level":"Markup","desc":"...","image":"/images/..."}])', type: 'textarea', placeholder: '[{"category":"Web","name":"HTML5 & CSS3","level":"Markup & Styling","desc":"...","image":"/images/tech-stack/html-css.jpg"}]' },
+    ],
+  },
+  {
+    key: 'home_training_programs',
+    label: 'Home — Our Training Programs',
+    fields: [
+      { name: 'heading', label: 'Section Heading', type: 'text', placeholder: 'Our Training Programs' },
+      { name: 'subtitle', label: 'Section Subtitle', type: 'textarea', placeholder: 'Choose from industry-certified training formats...' },
+      { name: 'programsJson', label: 'Programs JSON ([{"title":"Summer Training","duration":"4 - 6 Weeks","desc":"...","image":"/images/..."}])', type: 'textarea', placeholder: '[{"title":"Summer Training","duration":"4 - 6 Weeks","desc":"...","image":"/images/programs/summer.jpg"}]' },
+    ],
+  },
 ];
 
 export default function CmsSectionsPage() {

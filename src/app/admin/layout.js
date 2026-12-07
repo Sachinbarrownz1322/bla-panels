@@ -18,6 +18,7 @@ import {
   Star,
   Settings,
   CreditCard,
+  Archive,
 } from 'lucide-react';
 import PortalShell from '../../components/shared/PortalShell';
 
@@ -38,6 +39,7 @@ const ADMIN_NAV = [
   { label: 'Certificates', href: '/admin/certificates', icon: <BadgeCheck className="w-4 h-4" /> },
   { label: 'HR Certificate Panel', href: '/admin/hr-certificates', icon: <Award className="w-4 h-4" /> },
   { label: 'Users & Trainers', href: '/admin/users', icon: <Users className="w-4 h-4" /> },
+  { label: 'Legacy Archive', href: '/admin/legacy-archive', icon: <Archive className="w-4 h-4" /> },
   { label: 'Audit Logs', href: '/admin/audit-logs', icon: <FileText className="w-4 h-4" /> },
   { label: 'Account Settings', href: '/admin/settings', icon: <Settings className="w-4 h-4" /> },
 ];

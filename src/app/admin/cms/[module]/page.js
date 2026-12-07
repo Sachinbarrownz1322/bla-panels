@@ -201,6 +201,7 @@ export default function CmsModuleEditorPage() {
   const [showTrash, setShowTrash] = useState(false);
   const [loading, setLoading] = useState(true);
   const [msg, setMsg] = useState('');
+  const [deleteConfirmId, setDeleteConfirmId] = useState(null);
   const [error, setError] = useState('');
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -308,8 +309,14 @@ export default function CmsModuleEditorPage() {
     }
   };
 
-  const handleDelete = async (id) => {
-    if (!window.confirm('Move this CMS item to trash?')) return;
+  const handleDelete = (id) => {
+    setDeleteConfirmId(id);
+  };
+
+  const confirmDelete = async () => {
+    if (!deleteConfirmId) return;
+    const id = deleteConfirmId;
+    setDeleteConfirmId(null);
     try {
       const res = await apiRequest(`/cms/${moduleKey}/${id}`, { method: 'DELETE' });
       setMsg(res.message);
@@ -647,6 +654,35 @@ export default function CmsModuleEditorPage() {
           }));
         }}
       />
+      {deleteConfirmId && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl max-w-sm w-full p-6 text-center space-y-4 shadow-2xl border border-slate-200">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-rose-50 text-rose-600 text-lg font-bold">
+              !
+            </div>
+            <div>
+              <h3 className="text-base font-bold text-slate-900">Move to Trash?</h3>
+              <p className="mt-1 text-xs text-slate-500">Are you sure you want to move this CMS item to trash?</p>
+            </div>
+            <div className="flex gap-3 pt-1">
+              <button
+                type="button"
+                onClick={() => setDeleteConfirmId(null)}
+                className="flex-1 rounded-xl border border-slate-200 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={confirmDelete}
+                className="flex-1 rounded-xl bg-rose-600 py-2.5 text-xs font-bold text-white hover:bg-rose-700"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
