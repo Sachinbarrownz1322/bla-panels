@@ -989,9 +989,8 @@ export default function AdminFeesPage() {
       {alertModal.open && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
           <div className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 text-center shadow-2xl space-y-3">
-            <div className={`mx-auto flex h-12 w-12 items-center justify-center rounded-full text-lg font-bold ${
-              alertModal.type === 'success' ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'
-            }`}>
+            <div className={`mx-auto flex h-12 w-12 items-center justify-center rounded-full text-lg font-bold ${alertModal.type === 'success' ? 'bg-emerald-50 text-emerald-600' : 'bg-rose-50 text-rose-600'
+              }`}>
               {alertModal.type === 'success' ? '✓' : '!'}
             </div>
             <h3 className="text-base font-bold text-slate-900">{alertModal.title}</h3>

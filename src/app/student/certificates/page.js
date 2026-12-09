@@ -1,11 +1,12 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { BadgeCheck, ExternalLink, ShieldCheck, Download, Eye, X } from 'lucide-react';
+import { BadgeCheck, ExternalLink, ShieldCheck, Download, Eye, X, Share2, Copy } from 'lucide-react';
+import html2canvas from 'html2canvas';
 import { apiRequest, WEBSITE_BASE_URL } from '../../../lib/api';
 import BrandLoader from '../../../components/shared/BrandLoader';
 import CertificateTemplate, { ScaledCertificatePreview } from '../../../components/certificates/CertificateTemplate';
-import { buildCertificateFilename, downloadCertificatePdf } from '../../../lib/certificatePdf';
+import { buildCertificateFilename } from '../../../lib/certificatePdf';
 
 export default function StudentCertificatesPage() {
   const [certificates, setCertificates] = useState([]);
@@ -51,7 +52,7 @@ export default function StudentCertificatesPage() {
       <div className="print:hidden">
         <h1 className="text-xl font-bold text-[#2E3192]">My Official Certificates</h1>
         <p className="text-xs text-slate-500">
-          Verified credentials issued by Barrownz Learning Academy. Download PDF or share the verification link.
+          Verified credentials issued by Barrownz Learning Academy. Preview, download PNG image, or share your verification link.
         </p>
       </div>
 
@@ -123,7 +124,7 @@ export default function StudentCertificatesPage() {
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0071BC] hover:bg-[#005a96] text-white text-xs font-semibold transition cursor-pointer"
                 >
                   <Eye className="w-3.5 h-3.5" />
-                  Preview / Download PDF
+                  Preview / Download PNG
                 </button>
                 <a
                   href={`${WEBSITE_BASE_URL}/Home/VerifyCertificate?id=${encodeURIComponent(c.certificateId)}`}
@@ -150,16 +151,56 @@ export default function StudentCertificatesPage() {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => {
+                  onClick={async () => {
                     const el = document.getElementById('bla-student-cert-print');
-                    downloadCertificatePdf(el, buildCertificateFilename(previewCert, previewCert.user)).catch((err) =>
-                      setError(err.message || 'Failed to download PDF')
-                    );
+                    if (!el) return;
+                    try {
+                      const canvas = await html2canvas(el, { scale: 2, useCORS: true });
+                      const link = document.createElement('a');
+                      link.download = `${buildCertificateFilename(previewCert, previewCert.user)}.png`;
+                      link.href = canvas.toDataURL('image/png');
+                      link.click();
+                    } catch (err) {
+                      setError(err.message || 'Failed to download certificate image');
+                    }
                   }}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2E3192] text-white text-xs font-bold cursor-pointer"
                 >
                   <Download className="w-4 h-4" />
-                  Download PDF
+                  Download PNG
+                </button>
+                <a
+                  href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(
+                    `${typeof window !== 'undefined' ? window.location.origin : ''}/verify/${previewCert.certificateId}`
+                  )}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#0A66C2] text-white text-xs font-bold hover:bg-[#004182]"
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  LinkedIn
+                </a>
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(
+                    `Verify my Barrownz Learning Academy certificate: ${typeof window !== 'undefined' ? window.location.origin : ''}/verify/${previewCert.certificateId}`
+                  )}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#25D366] text-white text-xs font-bold hover:bg-[#1da851]"
+                >
+                  <Share2 className="w-3.5 h-3.5" />
+                  WhatsApp
+                </a>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const url = `${window.location.origin}/verify/${previewCert.certificateId}`;
+                    navigator.clipboard?.writeText(url);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50 cursor-pointer"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  Copy Link
                 </button>
                 <button
                   type="button"
