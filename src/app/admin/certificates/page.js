@@ -1,6 +1,7 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import {
   BadgeCheck,
   Plus,
@@ -19,6 +20,46 @@ import CertificateTemplate, {
   ScaledCertificatePreview,
 } from '../../../components/certificates/CertificateTemplate';
 
+const certificateTypes = [
+  ['TRAINING_COMPLETION', 'Training Completion'],
+  ['INTERNSHIP', 'Internship'],
+  ['WORKSHOP', 'Workshop'],
+  ['INDUSTRIAL_VISIT', 'Industrial Visit'],
+  ['MERIT', 'Merit'],
+  ['ASSESSMENT_PARTICIPATION', 'Assessment / Quiz Participation'],
+  ['ACHIEVEMENT', 'Achievement'],
+  ['WORKSHOP_PARTICIPATION', 'Workshop Participation'],
+  ['SEMINAR_PARTICIPATION', 'Seminar Participation'],
+];
+const typePlaceholders = {
+  TRAINING_COMPLETION: '{{studentName}}, {{courseName}}, {{trainingDuration}}, {{startDate}}, {{endDate}}, {{issueDate}}, {{certificateId}}, {{qrCode}}',
+  ASSESSMENT_PARTICIPATION: '{{studentName}}, {{assessmentName}}, {{eventDate}}, {{issueDate}}, {{certificateId}}, {{qrCode}}',
+  ACHIEVEMENT: '{{studentName}}, {{assessmentName}}, {{eventDate}}, {{score}}, {{grade}}, {{rank}}, {{achievement}}, {{issueDate}}, {{certificateId}}, {{qrCode}}',
+  WORKSHOP_PARTICIPATION: '{{studentName}}, {{workshopName}}, {{eventDate}}, {{eventVenue}}, {{eventTopic}}, {{trainerName}}, {{eventDuration}}, {{issueDate}}, {{certificateId}}, {{qrCode}}',
+  SEMINAR_PARTICIPATION: '{{studentName}}, {{seminarName}}, {{eventDate}}, {{eventVenue}}, {{eventTopic}}, {{speakerName}}, {{eventDuration}}, {{issueDate}}, {{certificateId}}, {{qrCode}}',
+  INTERNSHIP: '{{studentName}}, {{courseName}}, {{trainingDuration}}, {{startDate}}, {{endDate}}, {{issueDate}}, {{certificateId}}, {{qrCode}}',
+  WORKSHOP: '{{studentName}}, {{workshopName}}, {{eventDate}}, {{eventVenue}}, {{eventTopic}}, {{trainerName}}, {{eventDuration}}, {{issueDate}}, {{certificateId}}, {{qrCode}}',
+  INDUSTRIAL_VISIT: '{{studentName}}, {{eventTopic}}, {{eventDate}}, {{eventVenue}}, {{eventDuration}}, {{issueDate}}, {{certificateId}}, {{qrCode}}',
+  MERIT: '{{studentName}}, {{assessmentName}}, {{eventDate}}, {{score}}, {{grade}}, {{rank}}, {{achievement}}, {{issueDate}}, {{certificateId}}, {{qrCode}}',
+};
+
+function resolveTemplatePreview(template, values) {
+  const tokens = {
+    studentName: values.studentName || '', courseName: values.courseName || '',
+    trainingDuration: values.trainingDuration || '', startDate: values.startDate || '',
+    endDate: values.endDate || '', issueDate: values.issueDate || '',
+    certificateId: values.certificateId || '', qrCode: values.qrCode || '',
+  };
+  const resolve = (value) => {
+    if (typeof value === 'string') return value.replace(/{{\s*(studentName|courseName|trainingDuration|startDate|endDate|issueDate|certificateId|qrCode)\s*}}/g, (_match, key) => tokens[key]);
+    if (Array.isArray(value)) return value.map(resolve);
+    if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, resolve(child)]));
+    return value;
+  };
+  const resolved = resolve(template);
+  return { ...resolved, title: resolved.heading || resolved.title, institutionName: resolved.organizationName || resolved.institutionName, signatoryName: resolved.signatureDesignation || resolved.signatoryName, websiteUrl: resolved.websiteText || resolved.websiteUrl };
+}
+
 export default function AdminCertificatesPage() {
   const [certificates, setCertificates] = useState([]);
   const [students, setStudents] = useState([]);
@@ -27,10 +68,23 @@ export default function AdminCertificatesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [settings, setSettings] = useState(null);
+  const [activeTab, setActiveTab] = useState('registered');
+  const [query, setQuery] = useState('');
+  const [sourceFilter, setSourceFilter] = useState('ALL');
+  const [pageNumber, setPageNumber] = useState(1);
+  const [manualForm, setManualForm] = useState({ studentName: '', certificateType: 'TRAINING_COMPLETION', courseTitle: '', duration: '', trainingStartDate: '', trainingEndDate: '', issueDate: new Date().toISOString().slice(0, 10), eventData: {}, studentEmail: '', contactNumber: '', institutionName: '', remarks: '' });
+  const [templateForm, setTemplateForm] = useState({});
+  const [templateType, setTemplateType] = useState('TRAINING_COMPLETION');
+  const [eventData, setEventData] = useState({});
+  const [typeFilter, setTypeFilter] = useState('ALL');
+  const [dateFrom, setDateFrom] = useState('');
+  const [dateTo, setDateTo] = useState('');
 
   const [showDesigner, setShowDesigner] = useState(false);
   const [previewCert, setPreviewCert] = useState(null);
   const [issuing, setIssuing] = useState(false);
+  const [portalReady, setPortalReady] = useState(false);
 
   const defaultCat = CERTIFICATE_CATEGORIES[6]; // General Academic
   const [category, setCategory] = useState(defaultCat.id);
@@ -41,13 +95,13 @@ export default function AdminCertificatesPage() {
     courseId: '',
     batchId: '',
     certificateType: 'TRAINING_COMPLETION',
-    gradeOrScore: 'A',
+    gradeOrScore: '',
     title: 'CERTIFICATE',
     subtitle: 'OF COMPLETION',
     institutionName: 'BARROWNZ LEARNING',
     slogan: 'Educate-Innovate-Connect-Inspire',
     collegeName: '',
-    duration: '45 Days',
+    duration: '',
     startDate: '',
     endDate: '',
     issueDate: new Date().toISOString().slice(0, 10),
@@ -62,16 +116,19 @@ export default function AdminCertificatesPage() {
     setLoading(true);
     setError('');
     try {
-      const [certRes, userRes, courseRes, batchRes] = await Promise.all([
+      const [certRes, userRes, courseRes, batchRes, settingsRes] = await Promise.all([
         apiRequest('/certificates'),
-        apiRequest('/admin/users?role=STUDENT'),
+        apiRequest('/certificates/students'),
         apiRequest('/courses'),
         apiRequest('/batches'),
+        apiRequest('/certificates/admin-settings'),
       ]);
       setCertificates(certRes.certificates || []);
-      setStudents(userRes.users || []);
+      setStudents(userRes.students || []);
       setCourses(courseRes.courses || []);
       setBatches(batchRes.batches || []);
+      setSettings(settingsRes.settings || {});
+      setTemplateForm(settingsRes.settings?.templateConfigs?.[templateType] || settingsRes.settings?.templateConfig || {});
     } catch (err) {
       setError(err.message || 'Failed to load certificates.');
     } finally {
@@ -82,6 +139,47 @@ export default function AdminCertificatesPage() {
   useEffect(() => {
     loadData();
   }, []);
+
+  useEffect(() => {
+    setTemplateForm(settings?.templateConfigs?.[templateType] || (templateType === 'TRAINING_COMPLETION' ? settings?.templateConfig : null) || {});
+  }, [templateType, settings]);
+
+  useEffect(() => setPortalReady(true), []);
+
+  const handlePrint = async () => {
+    const printRoot = document.querySelector('[data-certificate-print-portal]');
+    if (!printRoot) return;
+    if (document.fonts?.ready) await document.fonts.ready;
+    for (let attempt = 0; attempt < 100 && !printRoot.querySelector('img[alt="Verification QR"]'); attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
+    await Promise.all(Array.from(printRoot.querySelectorAll('img')).map((img) => {
+      if (img.complete) return img.decode?.().catch(() => {}) || Promise.resolve();
+      return new Promise((resolve) => {
+        const done = () => { img.removeEventListener('load', done); img.removeEventListener('error', done); resolve(); };
+        img.addEventListener('load', done, { once: true });
+        img.addEventListener('error', done, { once: true });
+      });
+    }));
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    window.print();
+  };
+
+  const openRegisteredDraftPreview = () => setPreviewCert({
+    isDraft: true,
+    certificateId: 'BLA-REGISTERED-DRAFT',
+    certificateType: form.certificateType,
+    studentName: selectedStudent?.name || '',
+    courseTitle: form.certificateType === 'TRAINING_COMPLETION' ? (selectedCourse?.title || '') : '',
+    themeConfig: theme,
+    templateConfig: { ...templateForm, title: templateForm.heading, institutionName: templateForm.organizationName, studentCollege: form.collegeName, signatoryName: templateForm.signatureDesignation, websiteUrl: templateForm.websiteText },
+    duration: form.certificateType === 'TRAINING_COMPLETION' ? form.duration : '',
+    trainingStartDate: form.certificateType === 'TRAINING_COMPLETION' ? form.startDate : null,
+    trainingEndDate: form.certificateType === 'TRAINING_COMPLETION' ? form.endDate : null,
+    eventData,
+    issueDate: form.issueDate,
+    verificationUrl: '',
+  });
 
   const handleCategoryChange = (catId) => {
     setCategory(catId);
@@ -106,8 +204,12 @@ export default function AdminCertificatesPage() {
           courseId: form.courseId,
           batchId: form.batchId || null,
           certificateType: form.certificateType,
-          gradeOrScore: form.gradeOrScore,
+          gradeOrScore: form.certificateType === 'ACHIEVEMENT' ? form.gradeOrScore : '',
           issueDate: form.issueDate || undefined,
+          trainingStartDate: form.certificateType === 'TRAINING_COMPLETION' ? form.startDate || undefined : undefined,
+          trainingEndDate: form.certificateType === 'TRAINING_COMPLETION' ? form.endDate || undefined : undefined,
+          duration: form.certificateType === 'TRAINING_COMPLETION' ? form.duration || '' : '',
+          eventData,
           category,
           themeConfig: theme,
           templateConfig: {
@@ -124,6 +226,7 @@ export default function AdminCertificatesPage() {
             websiteUrl: form.websiteUrl,
             signatureUrl: form.signatureUrl,
             sealUrl: form.sealUrl,
+            ...templateForm,
           },
         }),
       });
@@ -137,6 +240,46 @@ export default function AdminCertificatesPage() {
       setIssuing(false);
     }
   };
+
+  const handleManualIssue = async (e) => {
+    e.preventDefault();
+    if (issuing) return;
+    setError(''); setMessage(''); setIssuing(true);
+    try {
+      const res = await apiRequest('/certificates/manual-student', { method: 'POST', body: JSON.stringify({ ...manualForm, templateConfig: settings?.templateConfigs?.[manualForm.certificateType] || templateForm }) });
+      setPreviewCert(res.certificate); setMessage(`Manual certificate ${res.certificate.certificateId} issued.`); await loadData();
+    } catch (err) { setError(err.message || 'Failed to issue manual certificate.'); }
+    finally { setIssuing(false); }
+  };
+
+  const saveTemplate = async () => {
+    try {
+      const res = await apiRequest('/certificates/template', { method: 'PUT', body: JSON.stringify({ certificateType: templateType, templateConfig: templateForm }) });
+      setSettings(res.settings); setMessage(`${certificateTypes.find(([type]) => type === templateType)?.[1]} template saved.`);
+    } catch (err) { setError(err.message || 'Failed to save certificate template.'); }
+  };
+
+  const toggleManualMode = async () => {
+    try {
+      const res = await apiRequest('/certificates/manual-mode', { method: 'PATCH', body: JSON.stringify({ manualStudentCertificateEnabled: !settings?.manualStudentCertificateEnabled }) });
+      setSettings(res.settings);
+      if (!res.settings.manualStudentCertificateEnabled && activeTab === 'manual') setActiveTab('registered');
+      setMessage(`Manual student certificates ${res.settings.manualStudentCertificateEnabled ? 'enabled' : 'disabled'}.`);
+    } catch (err) { setError(err.message || 'Failed to update manual mode.'); }
+  };
+
+  const filteredCertificates = useMemo(() => certificates.filter((c) => {
+    const source = c.sourceType || 'REGISTERED_STUDENT_CERTIFICATE';
+    const matchesSource = sourceFilter === 'ALL' || source === sourceFilter;
+    const matchesType = typeFilter === 'ALL' || c.certificateType === typeFilter;
+    const issueDay = c.issueDate ? new Date(c.issueDate).toISOString().slice(0, 10) : '';
+    const matchesDate = (!dateFrom || issueDay >= dateFrom) && (!dateTo || issueDay <= dateTo);
+    const needle = query.trim().toLowerCase();
+    const matchesQuery = !needle || [c.studentName, c.course?.title, c.courseTitle, c.certificateId, c.eventData?.eventName, c.eventData?.assessmentName, c.eventData?.workshopName, c.eventData?.seminarName].some((x) => String(x || '').toLowerCase().includes(needle));
+    return matchesSource && matchesType && matchesDate && matchesQuery;
+  }), [certificates, sourceFilter, typeFilter, dateFrom, dateTo, query]);
+  const pageSize = 10;
+  const visibleCertificates = filteredCertificates.slice((pageNumber - 1) * pageSize, pageNumber * pageSize);
 
   const handleRevokeToggle = async (cert) => {
     setError('');
@@ -159,48 +302,36 @@ export default function AdminCertificatesPage() {
   return (
     <div className="p-6 space-y-6">
       <style jsx global>{`
+        .certificate-print-portal { display: none; }
+        @page { size: A4 landscape; margin: 0; }
         @media print {
-          @page {
-            size: A4 landscape;
-            margin: 0;
-          }
-          body * {
-            visibility: hidden;
-          }
-          #bla-cert-print-area,
-          #bla-cert-print-area * {
-            visibility: visible;
-          }
-          #bla-cert-print-area {
-            position: fixed;
-            inset: 0;
-            width: 100vw;
-            height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            background: white;
-          }
+          html, body { width: 297mm !important; height: 210mm !important; margin: 0 !important; padding: 0 !important; overflow: hidden !important; }
+          body * { visibility: hidden !important; }
+          body > [data-certificate-print-portal], body > [data-certificate-print-portal] * { visibility: visible !important; }
+          body > [data-certificate-print-portal] { position: fixed !important; inset: 0 auto auto 0 !important; width: 297mm !important; height: 210mm !important; margin: 0 !important; padding: 0 !important; display: block !important; overflow: hidden !important; background: #fff !important; print-color-adjust: exact !important; -webkit-print-color-adjust: exact !important; }
+          body > .certificate-print-portal { display: block !important; }
+          .certificate-print-surface { width: 297mm !important; height: 210mm !important; display: flex !important; align-items: center !important; justify-content: center !important; overflow: hidden !important; print-color-adjust: exact !important; -webkit-print-color-adjust: exact !important; }
+          .certificate-print-surface > div { width: 1123px !important; height: 794px !important; flex: none !important; transform: scale(0.99) !important; transform-origin: center center !important; }
         }
       `}</style>
 
       <div className="flex flex-wrap items-center justify-between gap-4 print:hidden">
         <div>
           <h1 className="text-xl font-bold text-[#2E3192]">
-            Certificate Designer &amp; Registry
+            Certificate Management
           </h1>
           <p className="text-xs text-slate-500">
-            Design themed BLA certificates, preview live A4 Landscape layouts, and issue QR-verified credentials.
+            Manage registered and manual student certificates, templates, and QR verification.
           </p>
         </div>
-        <button
+        {activeTab === 'registered' && <button
           type="button"
           onClick={() => setShowDesigner((v) => !v)}
           className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#2E3192] hover:bg-[#0071BC] text-white text-xs font-bold transition cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           {showDesigner ? 'Close Designer' : 'Design & Issue Certificate'}
-        </button>
+        </button>}
       </div>
 
       {error && (
@@ -214,8 +345,15 @@ export default function AdminCertificatesPage() {
         </div>
       )}
 
+      <div className="flex flex-wrap items-center gap-2 print:hidden">
+        {[
+          ['registered', 'Registered Students'], ['manual', 'Manual Student Entry'], ['templates', 'Certificate Templates'], ['history', 'Issued Certificates / History'],
+        ].map(([key, label]) => <button key={key} type="button" onClick={() => setActiveTab(key)} className={`rounded-xl px-4 py-2 text-sm font-bold ${activeTab === key ? 'bg-[#2E3192] text-white' : 'bg-white text-slate-700'}`}>{label}</button>)}
+        <button type="button" onClick={toggleManualMode} className={`ml-auto rounded-xl px-4 py-2 text-xs font-bold ${settings?.manualStudentCertificateEnabled ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'}`}>Manual mode {settings?.manualStudentCertificateEnabled ? 'Enabled' : 'Disabled'} · toggle</button>
+      </div>
+
       {/* Certificate Designer */}
-      {showDesigner && (
+      {showDesigner && activeTab === 'registered' && (
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 print:hidden">
           {/* Left Controls */}
           <form
@@ -237,6 +375,10 @@ export default function AdminCertificatesPage() {
             </div>
 
             <div>
+              <label className="block font-bold mb-1">Certificate type *</label>
+              <select required value={form.certificateType} onChange={(e) => { setForm({ ...form, certificateType: e.target.value, courseId: e.target.value === 'TRAINING_COMPLETION' ? form.courseId : '' }); setEventData({}); }} className="mb-3 w-full px-3 py-2 rounded-lg border border-slate-200 bg-white">
+                {certificateTypes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select>
               <label className="block font-bold mb-1">Category *</label>
               <select
                 value={category}
@@ -291,7 +433,7 @@ export default function AdminCertificatesPage() {
                   ))}
                 </select>
               </div>
-              <div>
+              {form.certificateType === 'TRAINING_COMPLETION' && <div>
                 <label className="block font-bold mb-1">Course *</label>
                 <select
                   required
@@ -306,31 +448,38 @@ export default function AdminCertificatesPage() {
                     </option>
                   ))}
                 </select>
-              </div>
+              </div>}
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label className="block font-bold mb-1">College / Institute</label>
-                <input
-                  value={form.collegeName}
-                  onChange={(e) => setForm({ ...form, collegeName: e.target.value })}
-                  placeholder="Student's college"
-                  className="w-full px-3 py-2 rounded-lg border border-slate-200"
-                />
-              </div>
+            {form.certificateType === 'TRAINING_COMPLETION' && <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block font-bold mb-1">Duration</label>
                 <input
                   value={form.duration}
                   onChange={(e) => setForm({ ...form, duration: e.target.value })}
-                  placeholder="e.g. 45 Days"
+                  placeholder="For example, 45 days"
                   className="w-full px-3 py-2 rounded-lg border border-slate-200"
                 />
               </div>
-            </div>
+            </div>}
 
-            <div className="grid grid-cols-3 gap-2">
+            {form.certificateType !== 'TRAINING_COMPLETION' && <div className="grid grid-cols-2 gap-3">
+              <label className="block font-bold">{form.certificateType === 'WORKSHOP_PARTICIPATION' ? 'Workshop name' : form.certificateType === 'SEMINAR_PARTICIPATION' ? 'Seminar name' : 'Assessment / quiz name'} *<input required value={form.certificateType === 'WORKSHOP_PARTICIPATION' ? eventData.workshopName || '' : form.certificateType === 'SEMINAR_PARTICIPATION' ? eventData.seminarName || '' : eventData.assessmentName || ''} onChange={(e) => setEventData({ ...eventData, [form.certificateType === 'WORKSHOP_PARTICIPATION' ? 'workshopName' : form.certificateType === 'SEMINAR_PARTICIPATION' ? 'seminarName' : 'assessmentName']: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2" /></label>
+              <label className="block font-bold">Event date *<input required type="date" value={eventData.eventDate || ''} onChange={(e) => setEventData({ ...eventData, eventDate: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2" /></label>
+              {(form.certificateType === 'WORKSHOP_PARTICIPATION' || form.certificateType === 'SEMINAR_PARTICIPATION') && <>
+                <label className="block font-bold">Topic<input value={eventData.eventTopic || ''} onChange={(e) => setEventData({ ...eventData, eventTopic: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2" /></label>
+                <label className="block font-bold">Venue<input value={eventData.eventVenue || ''} onChange={(e) => setEventData({ ...eventData, eventVenue: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2" /></label>
+                <label className="block font-bold">{form.certificateType === 'SEMINAR_PARTICIPATION' ? 'Speaker' : 'Trainer'}<input value={eventData[form.certificateType === 'SEMINAR_PARTICIPATION' ? 'speakerName' : 'trainerName'] || ''} onChange={(e) => setEventData({ ...eventData, [form.certificateType === 'SEMINAR_PARTICIPATION' ? 'speakerName' : 'trainerName']: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2" /></label>
+                <label className="block font-bold">Event duration<input value={eventData.eventDuration || ''} onChange={(e) => setEventData({ ...eventData, eventDuration: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2" /></label>
+              </>}
+              {form.certificateType === 'ACHIEVEMENT' && <>
+                <label className="block font-bold">Score<input value={eventData.score || ''} onChange={(e) => setEventData({ ...eventData, score: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2" /></label>
+                <label className="block font-bold">Grade / Rank<input value={eventData.grade || ''} onChange={(e) => setEventData({ ...eventData, grade: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2" /></label>
+                <label className="block font-bold">Achievement<input value={eventData.achievement || ''} onChange={(e) => setEventData({ ...eventData, achievement: e.target.value })} className="mt-1 w-full rounded-lg border px-3 py-2" /></label>
+              </>}
+            </div>}
+
+            {form.certificateType === 'TRAINING_COMPLETION' && <div className="grid grid-cols-3 gap-2">
               <div>
                 <label className="block font-bold mb-1">Start Date</label>
                 <input
@@ -358,17 +507,17 @@ export default function AdminCertificatesPage() {
                   className="w-full px-2 py-2 rounded-lg border border-slate-200"
                 />
               </div>
-            </div>
+            </div>}
 
             <div className="grid grid-cols-2 gap-3">
-              <div>
+              {form.certificateType === 'ACHIEVEMENT' && <div>
                 <label className="block font-bold mb-1">Signatory Name</label>
                 <input
                   value={form.signatoryName}
                   onChange={(e) => setForm({ ...form, signatoryName: e.target.value })}
                   className="w-full px-3 py-2 rounded-lg border border-slate-200"
                 />
-              </div>
+              </div>}
               <div>
                 <label className="block font-bold mb-1">Grade / Score</label>
                 <input
@@ -396,14 +545,14 @@ export default function AdminCertificatesPage() {
               </span>
               <button
                 type="button"
-                onClick={() => window.print()}
+                onClick={openRegisteredDraftPreview}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#0071BC] text-white text-xs font-bold cursor-pointer"
               >
                 <Printer className="w-3.5 h-3.5" />
                 Print / Save PDF
               </button>
             </div>
-            <div id="bla-cert-print-area">
+            <div id="bla-cert-draft-preview">
               <CertificateTemplate
                 theme={theme}
                 data={{
@@ -411,17 +560,20 @@ export default function AdminCertificatesPage() {
                   subtitle: form.subtitle,
                   institutionName: form.institutionName,
                   slogan: form.slogan,
-                  studentName: selectedStudent?.name || 'Student Name',
-                  collegeName: form.collegeName || 'College / Institute',
-                  courseName: selectedCourse?.title || 'Course / Program',
-                  duration: form.duration,
-                  startDate: form.startDate || 'DD-MM-YYYY',
-                  endDate: form.endDate || 'DD-MM-YYYY',
+                  studentName: selectedStudent?.name || '',
+                  collegeName: form.collegeName || '',
+                  courseTitle: form.certificateType === 'TRAINING_COMPLETION' ? (selectedCourse?.title || '') : '',
+                  certificateType: form.certificateType,
+                  eventData,
+                  gradeOrScore: form.gradeOrScore,
+                  duration: form.certificateType === 'TRAINING_COMPLETION' ? form.duration : '',
+                  trainingStartDate: form.startDate,
+                  trainingEndDate: form.endDate,
                   issueDate: form.issueDate || 'DD-MM-YYYY',
                   signatoryName: form.signatoryName,
                   trainingHeadName: form.trainingHeadName,
                   websiteUrl: form.websiteUrl,
-                  certificateId: 'BLA-2026-PREVIEW',
+                  certificateId: '',
                 }}
               />
             </div>
@@ -429,12 +581,37 @@ export default function AdminCertificatesPage() {
         </div>
       )}
 
+      {/* Manual certificate entry */}
+      {activeTab === 'manual' && settings?.manualStudentCertificateEnabled && (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 print:hidden">
+          <form onSubmit={handleManualIssue} className="xl:col-span-5 rounded-2xl bg-white p-5 shadow-sm space-y-3">
+            <h2 className="text-base font-bold text-[#2E3192]">Manual Student Certificate</h2>
+            <label className="block text-xs font-semibold">Certificate type *<select value={manualForm.certificateType} onChange={(e)=>setManualForm((p)=>({...p,certificateType:e.target.value,eventData:{}}))} className="mt-1 w-full rounded-lg px-3 py-2">{certificateTypes.map(([type,label])=><option key={type} value={type}>{label}</option>)}</select></label>
+            {[
+              ['studentName','Student Full Name','text',true],...(manualForm.certificateType==='TRAINING_COMPLETION'?[['courseTitle','Course Name','text',true],['duration','Training Duration','text',true],['trainingStartDate','Training Start Date','date',true],['trainingEndDate','Training End Date','date',true]]:[]),['issueDate','Certificate Issue Date','date',true],['studentEmail','Student Email','email',false],['contactNumber','Contact Number','text',false],['institutionName','Institution / College','text',false],['remarks','Remarks','text',false],
+            ].map(([key,label,type,required]) => <label key={key} className="block text-xs font-semibold text-slate-700">{label}{required && ' *'}<input required={required} type={type} value={manualForm[key]} onChange={(e) => setManualForm((p) => ({...p,[key]:e.target.value}))} className="mt-1 w-full rounded-lg px-3 py-2" /></label>)}
+            {manualForm.certificateType!=='TRAINING_COMPLETION' && <div className="grid grid-cols-2 gap-2">{[
+              [manualForm.certificateType==='WORKSHOP_PARTICIPATION'?'workshopName':manualForm.certificateType==='SEMINAR_PARTICIPATION'?'seminarName':'assessmentName',manualForm.certificateType==='WORKSHOP_PARTICIPATION'?'Workshop Name':manualForm.certificateType==='SEMINAR_PARTICIPATION'?'Seminar Name':'Assessment / Quiz Name',true],['eventDate','Event Date',true],
+              ...(manualForm.certificateType==='ACHIEVEMENT'?[['score','Score',false],['grade','Grade',false],['rank','Rank',false],['achievement','Achievement',false]]:[]),
+              ...(['WORKSHOP_PARTICIPATION','SEMINAR_PARTICIPATION'].includes(manualForm.certificateType)?[['eventTopic','Topic',false],['eventVenue','Venue',false],['eventDuration','Event Duration',false],[manualForm.certificateType==='SEMINAR_PARTICIPATION'?'speakerName':'trainerName',manualForm.certificateType==='SEMINAR_PARTICIPATION'?'Speaker':'Trainer',false]]:[]),
+            ].map(([key,label,required])=><label key={key} className="block text-xs font-semibold">{label}{required&&' *'}<input required={required} type={key==='eventDate'?'date':'text'} value={manualForm.eventData?.[key]||''} onChange={(e)=>setManualForm((p)=>({...p,eventData:{...p.eventData,[key]:e.target.value}}))} className="mt-1 w-full rounded-lg px-3 py-2" /></label>)}</div>}
+            <p className="text-xs text-slate-500">No LMS account will be created. Check the preview before issuing.</p>
+            <button disabled={issuing} className="w-full rounded-xl bg-emerald-600 py-2.5 font-bold text-white">{issuing ? 'Issuing…' : 'Issue Manual Certificate'}</button>
+          </form>
+          <div className="xl:col-span-7 rounded-2xl bg-white p-4 shadow-sm overflow-hidden"><p className="mb-3 text-xs font-bold uppercase text-slate-600">Draft preview · not issued</p><ScaledCertificatePreview theme={theme} data={{...resolveTemplatePreview(templateForm, {studentName:manualForm.studentName, courseName:manualForm.courseTitle, trainingDuration:manualForm.duration, startDate:manualForm.trainingStartDate, endDate:manualForm.trainingEndDate, issueDate:manualForm.issueDate, certificateId:'BLA-MANUAL-PREVIEW', qrCode:'Draft verification QR'}), certificateType: manualForm.certificateType || 'TRAINING_COMPLETION', studentName:manualForm.studentName || 'Student Name', studentCollege:manualForm.institutionName, courseTitle:manualForm.courseTitle || 'Course Name', duration:manualForm.duration, trainingStartDate:manualForm.trainingStartDate, trainingEndDate:manualForm.trainingEndDate, issueDate:manualForm.issueDate, certificateId:'BLA-MANUAL-PREVIEW'}} /></div>
+        </div>
+      )}
+      {activeTab === 'manual' && !settings?.manualStudentCertificateEnabled && <div className="rounded-2xl bg-amber-50 p-6 text-sm text-amber-900">Manual student certificate mode is disabled.</div>}
+
+      {activeTab === 'templates' && <div className="grid gap-5 xl:grid-cols-2 print:hidden"><div className="rounded-2xl bg-white p-5 space-y-3"><h2 className="font-bold text-[#2E3192]">Certificate Template</h2><label className="block text-xs font-semibold">Certificate type<select value={templateType} onChange={(e)=>setTemplateType(e.target.value)} className="mt-1 w-full rounded-lg border px-3 py-2">{certificateTypes.map(([type,label])=><option key={type} value={type}>{label}</option>)}</select></label>{Object.entries(templateForm).filter(([,v])=>typeof v==='string').map(([key,value])=><label key={key} className="block text-xs font-semibold capitalize">{key.replace(/[A-Z]/g,' $&')}<textarea rows={2} value={value} onChange={(e)=>setTemplateForm((p)=>({...p,[key]:e.target.value}))} className="mt-1 w-full rounded-lg px-3 py-2" /></label>)}<div className="rounded-lg bg-slate-50 p-3 text-xs">Allowed placeholders: {typePlaceholders[templateType]}</div><button onClick={saveTemplate} className="rounded-xl bg-[#2E3192] px-4 py-2 font-bold text-white">Save template</button></div><div className="overflow-hidden rounded-2xl bg-white p-4"><p className="mb-2 text-xs font-bold">Live preview</p><ScaledCertificatePreview theme={theme} data={{...templateForm,studentName:'',courseTitle:'',certificateType:templateType,eventData:{},certificateId:''}} /></div></div>}
+
       {/* Issued Certificates Table */}
-      {loading ? (
+      {(activeTab === 'history' || activeTab === 'registered') && <div className="flex flex-wrap gap-3 print:hidden"><input aria-label="Search certificate records" placeholder="Search name, course, event, certificate ID" value={query} onChange={(e)=>{setQuery(e.target.value);setPageNumber(1)}} className="min-w-64 rounded-xl px-3 py-2" /><select aria-label="Filter certificate source" value={sourceFilter} onChange={(e)=>setSourceFilter(e.target.value)} className="rounded-xl px-3 py-2"><option value="ALL">All sources</option><option value="REGISTERED_STUDENT_CERTIFICATE">Registered student</option><option value="MANUAL_STUDENT_CERTIFICATE">Manual student</option></select><select aria-label="Filter certificate type" value={typeFilter} onChange={(e)=>setTypeFilter(e.target.value)} className="rounded-xl px-3 py-2"><option value="ALL">All types</option>{certificateTypes.map(([type,label])=><option key={type} value={type}>{label}</option>)}</select><label className="text-xs">From <input type="date" value={dateFrom} onChange={(e)=>setDateFrom(e.target.value)} className="rounded-lg px-2 py-2" /></label><label className="text-xs">To <input type="date" value={dateTo} onChange={(e)=>setDateTo(e.target.value)} className="rounded-lg px-2 py-2" /></label></div>}
+      {(activeTab === 'history' || activeTab === 'registered') && (loading ? (
         <div className="py-10 flex justify-center print:hidden">
           <BrandLoader size="md" label="Loading certificates..." />
         </div>
-      ) : certificates.length === 0 ? (
+      ) : filteredCertificates.length === 0 ? (
         <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-2 print:hidden">
           <BadgeCheck className="w-8 h-8 text-slate-300 mx-auto" />
           <p className="text-sm font-semibold text-slate-700">No certificates issued yet</p>
@@ -447,18 +624,22 @@ export default function AdminCertificatesPage() {
                 <th className="py-3 px-4">Certificate ID</th>
                 <th className="py-3 px-4">Student</th>
                 <th className="py-3 px-4">Course</th>
+                <th className="py-3 px-4">Source / Issued By</th>
+                <th className="py-3 px-4">Issue Date</th>
                 <th className="py-3 px-4">Status</th>
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y">
-              {certificates.map((c) => (
+              {visibleCertificates.map((c) => (
                 <tr key={c._id}>
                   <td className="py-3 px-4 font-mono font-bold text-[#0071BC]">
                     {c.certificateId}
                   </td>
                   <td className="py-3 px-4 font-semibold">{c.studentName}</td>
                   <td className="py-3 px-4">{c.course?.title || c.courseTitle || '—'}</td>
+                  <td className="py-3 px-4 text-xs">{c.sourceType === 'MANUAL_STUDENT_CERTIFICATE' ? 'Manual Student' : 'Registered Student'}<br />{c.issuedBy?.name || 'Admin'}</td>
+                  <td className="py-3 px-4">{c.issueDate ? new Date(c.issueDate).toLocaleDateString() : '—'}</td>
                   <td className="py-3 px-4">
                     {c.isRevoked ? (
                       <span className="px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 font-bold text-[10px]">
@@ -512,8 +693,9 @@ export default function AdminCertificatesPage() {
               ))}
             </tbody>
           </table>
+          <div className="flex items-center justify-between border-t p-3 text-xs print:hidden"><span>{filteredCertificates.length} certificate records</span><div className="flex gap-2"><button disabled={pageNumber <= 1} onClick={()=>setPageNumber((p)=>p-1)} className="rounded-lg bg-slate-100 px-3 py-1 disabled:opacity-50">Previous</button><span>Page {pageNumber} / {Math.max(1,Math.ceil(filteredCertificates.length/pageSize))}</span><button disabled={pageNumber >= Math.ceil(filteredCertificates.length/pageSize)} onClick={()=>setPageNumber((p)=>p+1)} className="rounded-lg bg-slate-100 px-3 py-1 disabled:opacity-50">Next</button></div></div>
         </div>
-      )}
+      ))}
 
       {/* Preview & Print Modal */}
       {previewCert && (
@@ -521,12 +703,12 @@ export default function AdminCertificatesPage() {
           <div className="bg-white rounded-2xl max-w-5xl w-full p-5 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between print:hidden">
               <h3 className="text-sm font-bold text-[#2E3192]">
-                Certificate Preview — {previewCert.certificateId}
+                {previewCert.isDraft ? 'Draft Preview' : 'Certificate Preview'} — {previewCert.certificateId}
               </h3>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => window.print()}
+                  onClick={handlePrint}
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2E3192] text-white text-xs font-bold cursor-pointer"
                 >
                   <Printer className="w-4 h-4" />
@@ -541,25 +723,49 @@ export default function AdminCertificatesPage() {
                 </button>
               </div>
             </div>
-            <div id="bla-cert-print-area">
+            <div id="bla-cert-screen-preview">
               <ScaledCertificatePreview
-                theme={previewCert.themeConfig || {}}
+                theme={previewCert.issuedContentSnapshot?.themeConfig || previewCert.themeConfig || {}}
                 data={{
-                  ...(previewCert.templateConfig || {}),
+                  ...(previewCert.issuedContentSnapshot?.templateConfig || previewCert.templateConfig || {}),
                   certificateId: previewCert.certificateId,
-                  studentName: previewCert.studentName,
-                  courseTitle: previewCert.course?.title || previewCert.courseTitle || 'Training Program',
+                  studentName: previewCert.issuedContentSnapshot?.studentName || previewCert.studentName,
+                  studentCollege: previewCert.issuedContentSnapshot?.institutionName || previewCert.templateConfig?.institutionName,
+                  courseTitle: previewCert.issuedContentSnapshot?.courseName || previewCert.course?.title || previewCert.courseTitle || 'Training Program',
                   certificateType: previewCert.certificateType,
-                  trainingStartDate: previewCert.trainingStartDate,
-                  trainingEndDate: previewCert.trainingEndDate,
-                  duration: previewCert.duration,
-                  issueDate: previewCert.issueDate,
+                  trainingStartDate: previewCert.issuedContentSnapshot?.trainingStartDate || previewCert.trainingStartDate,
+                  trainingEndDate: previewCert.issuedContentSnapshot?.trainingEndDate || previewCert.trainingEndDate,
+                  duration: previewCert.issuedContentSnapshot?.duration || previewCert.duration,
+                  issueDate: previewCert.issuedContentSnapshot?.issueDate || previewCert.issueDate,
                   verificationUrl: previewCert.verificationUrl,
                 }}
               />
             </div>
           </div>
         </div>
+      )}
+      {previewCert && portalReady && createPortal(
+        <div className="certificate-print-portal" data-certificate-print-portal>
+          <div className="certificate-print-surface">
+            <CertificateTemplate
+              theme={previewCert.issuedContentSnapshot?.themeConfig || previewCert.themeConfig || {}}
+              data={{
+                ...(previewCert.issuedContentSnapshot?.templateConfig || previewCert.templateConfig || {}),
+                certificateId: previewCert.certificateId,
+                studentName: previewCert.issuedContentSnapshot?.studentName || previewCert.studentName,
+                studentCollege: previewCert.issuedContentSnapshot?.institutionName || previewCert.templateConfig?.institutionName,
+                courseTitle: previewCert.issuedContentSnapshot?.courseName || previewCert.course?.title || previewCert.courseTitle || 'Training Program',
+                certificateType: previewCert.certificateType,
+                trainingStartDate: previewCert.issuedContentSnapshot?.trainingStartDate || previewCert.trainingStartDate,
+                trainingEndDate: previewCert.issuedContentSnapshot?.trainingEndDate || previewCert.trainingEndDate,
+                duration: previewCert.issuedContentSnapshot?.duration || previewCert.duration,
+                issueDate: previewCert.issuedContentSnapshot?.issueDate || previewCert.issueDate,
+                verificationUrl: previewCert.issuedContentSnapshot?.verificationUrl || previewCert.verificationUrl,
+              }}
+            />
+          </div>
+        </div>,
+        document.body
       )}
     </div>
   );

@@ -171,22 +171,34 @@ export default function PortalShell({
           </button>
         </div>
 
-        <nav className="flex-1 p-4 space-y-1 overflow-y-auto">
-          {navItems.map((item) => {
-            const active = pathname === item.href || (item.href !== '/' && pathname.startsWith(`${item.href}/`));
+        <nav className="flex-1 p-4 space-y-1 overflow-y-auto" aria-label="Portal navigation">
+          {navItems.map((item, idx) => {
+            const isRootPortal = ['/admin', '/hr', '/student', '/trainer'].includes(item.href);
+            const active =
+              pathname === item.href ||
+              (!item.exact && !isRootPortal && item.href !== '/' && pathname.startsWith(`${item.href}/`));
+            const prevGroup = idx > 0 ? navItems[idx - 1].group : null;
+            const showGroupHeader = item.group && item.group !== prevGroup;
             return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setSidebarOpen(false)}
-                className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${active
-                  ? 'bg-[#0071BC] text-white shadow-sm'
-                  : 'text-slate-200 hover:bg-white/10'
-                  }`}
-              >
-                {item.icon}
-                <span>{item.label}</span>
-              </Link>
+              <React.Fragment key={item.href}>
+                {showGroupHeader && (
+                  <p className={`px-3.5 text-[10px] font-bold uppercase tracking-wider text-sky-200/75 ${idx === 0 ? 'pt-0.5 pb-1' : 'pt-3.5 pb-1'}`}>
+                    {item.group}
+                  </p>
+                )}
+                <Link
+                  href={item.href}
+                  onClick={() => setSidebarOpen(false)}
+                  aria-current={active ? 'page' : undefined}
+                  className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${active
+                    ? 'bg-[#0071BC] text-white shadow-sm'
+                    : 'text-slate-200 hover:bg-white/10'
+                    }`}
+                >
+                  {item.icon}
+                  <span>{item.label}</span>
+                </Link>
+              </React.Fragment>
             );
           })}
         </nav>

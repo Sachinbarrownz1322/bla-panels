@@ -19,11 +19,13 @@ import {
   ArrowRight,
   ExternalLink,
   BookOpen,
+  Briefcase,
 } from 'lucide-react';
 import { apiRequest, WEBSITE_BASE_URL } from '../../../lib/api';
 
 const MODULE_META = {
   courses: { icon: <BookOpen className="w-5 h-5" />, desc: 'Manage Public Website Courses, syllabus, SEO & publishing', tint: 'bg-blue-100/80' },
+  jobs: { icon: <Briefcase className="w-5 h-5" />, desc: 'Manage Careers & Job Openings, ERP sync & publishing', tint: 'bg-emerald-100/80' },
   hero: { icon: <ImageIcon className="w-5 h-5" />, desc: 'Manage Home Hero banner slides, titles, subtitles & CTAs', tint: 'bg-sky-100/80' },
   cards: { icon: <Layers className="w-5 h-5" />, desc: 'Manage Home batch & course promotion cards', tint: 'bg-indigo-100/80' },
   'gallery-categories': { icon: <FolderOpen className="w-5 h-5" />, desc: 'Manage gallery categories across sections', tint: 'bg-amber-100/80' },

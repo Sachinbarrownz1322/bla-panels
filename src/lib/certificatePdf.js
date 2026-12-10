@@ -48,14 +48,16 @@ export async function downloadCertificatePdf(element, filename) {
 
   await waitForAssets(element);
 
+  const sourceWidth = element.scrollWidth || 1123;
+  const sourceHeight = element.scrollHeight || 794;
   const canvas = await html2canvas(element, {
     scale: 2,
     useCORS: true,
     backgroundColor: '#ffffff',
-    width: 1123,
-    height: 794,
-    windowWidth: 1123,
-    windowHeight: 794,
+    width: sourceWidth,
+    height: sourceHeight,
+    windowWidth: sourceWidth,
+    windowHeight: sourceHeight,
     logging: false,
   });
 
@@ -68,6 +70,9 @@ export async function downloadCertificatePdf(element, filename) {
 
   const pageWidth = pdf.internal.pageSize.getWidth(); // 297mm
   const pageHeight = pdf.internal.pageSize.getHeight(); // 210mm
-  pdf.addImage(imgData, 'PNG', 0, 0, pageWidth, pageHeight, undefined, 'FAST');
+  const ratio = Math.min(pageWidth / (canvas.width * 25.4 / 96), pageHeight / (canvas.height * 25.4 / 96));
+  const renderWidth = canvas.width * 25.4 / 96 * ratio;
+  const renderHeight = canvas.height * 25.4 / 96 * ratio;
+  pdf.addImage(imgData, 'PNG', (pageWidth - renderWidth) / 2, (pageHeight - renderHeight) / 2, renderWidth, renderHeight, undefined, 'FAST');
   pdf.save(filename);
 }

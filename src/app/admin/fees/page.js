@@ -759,7 +759,7 @@ export default function AdminFeesPage() {
             ) : null}
           </div>
         </div>
-      ) : (
+      ) : tab === 'discounts' ? (
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
@@ -795,7 +795,7 @@ export default function AdminFeesPage() {
             </tbody>
           </table>
         </div>
-      )}
+      ) : null}
 
       {tab === 'refunds' && (
         <div className="space-y-4">

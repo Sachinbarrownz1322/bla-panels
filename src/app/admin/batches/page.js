@@ -162,7 +162,7 @@ export default function AdminBatchesPage() {
           <span>{error}</span>
           <button
             type="button"
-            onClick={load}
+            onClick={loadAll}
             className="px-3 py-1 rounded-md bg-red-600 hover:bg-red-700 text-white font-bold cursor-pointer shrink-0"
           >
             Retry

@@ -41,8 +41,13 @@ export default function AdminResultsPage() {
           batchId: r.assessment?.batch?._id || null,
           assessmentId: r.assessment?._id,
           submissionId: r._id,
-          certificateType: 'TRAINING_COMPLETION',
+          certificateType: 'MERIT',
           gradeOrScore: `${grade} (${r.percentage}%)`,
+          eventData: {
+            assessmentName: r.assessment?.title || r.assessment?.course?.title || 'Assessment',
+            eventDate: r.submittedAt ? new Date(r.submittedAt).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10),
+            score: `${r.percentage}%`, grade, achievement: 'Passed assessment',
+          },
         }),
       });
       setMessage(res.message);

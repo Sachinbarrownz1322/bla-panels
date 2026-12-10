@@ -83,7 +83,7 @@ export const CERTIFICATE_CATEGORIES = [
 ];
 
 const TYPE_SUBTITLES = {
-  TRAINING_COMPLETION: 'OF COMPLETION',
+  TRAINING_COMPLETION: '', ASSESSMENT_PARTICIPATION: '', ACHIEVEMENT: '', WORKSHOP_PARTICIPATION: '', SEMINAR_PARTICIPATION: '',
   INTERNSHIP: 'OF INTERNSHIP',
   WORKSHOP: 'OF WORKSHOP',
   INDUSTRIAL_VISIT: 'OF INDUSTRIAL VISIT',
@@ -91,8 +91,8 @@ const TYPE_SUBTITLES = {
 };
 
 function formatDate(d) {
-  if (!d) return '______________';
-  const dt = new Date(d);
+  if (!d) return '';
+  const dt = new Date(typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) ? `${d}T00:00:00.000Z` : d);
   if (Number.isNaN(dt.getTime())) return String(d);
   const dd = String(dt.getDate()).padStart(2, '0');
   const mm = String(dt.getMonth() + 1).padStart(2, '0');
@@ -153,32 +153,46 @@ export default function CertificateTemplate({
   const accent = theme.accent || '#D4AF37';
   const background = theme.background || '#FAF8F5';
 
-  const certId = data.certificateId || 'BLA-2026-000001';
+  const certId = data.certificateId || '';
 
-  const subtitle = TYPE_SUBTITLES[data.certificateType] || 'OF COMPLETION';
+  const subtitle = data.subtitle || TYPE_SUBTITLES[data.certificateType] || '';
   const certTypeLabel = String(data.certificateType || 'TRAINING_COMPLETION').replace(/_/g, ' ');
-  const studentName = data.studentName || 'Student Name';
+  const studentName = data.studentName || '';
   const studentStream = data.studentStream || '';
-  const studentCollege = data.studentCollege || '';
-  const courseTitle = data.courseTitle || data.course?.title || 'Course / Program';
-  const duration = data.duration || '________';
+  const studentCollege = data.studentCollege || data.institutionName || '';
+  const courseTitle = data.courseTitle || data.course?.title || '';
+  const duration = data.duration || '';
   const startDate = formatDate(data.trainingStartDate);
   const endDate = formatDate(data.trainingEndDate);
-  const issueDate = formatDate(data.issueDate || new Date());
+  const issueDate = formatDate(data.issueDate);
+  const event = data.eventData || {};
+  const isTraining = !data.certificateType || data.certificateType === 'TRAINING_COMPLETION';
+  const isInternship = data.certificateType === 'INTERNSHIP';
+  const eventName = event.assessmentName || event.workshopName || event.seminarName || event.eventTopic || event.eventName || '';
+  const bodyWording = data.mainWording || (isTraining
+    ? `for successfully completing the training program in ${courseTitle}${duration ? ` with a duration of ${duration}` : ''}, conducted by ${data.organizationName || 'Barrownz Learning Academy'}${startDate ? ` from ${startDate}` : ''}${endDate ? ` to ${endDate}` : ''}.`
+    : isInternship
+      ? `for successfully completing the internship in ${courseTitle}${duration ? ` with a duration of ${duration}` : ''}, conducted by ${data.organizationName || 'Barrownz Learning Academy'}${startDate ? ` from ${startDate}` : ''}${endDate ? ` to ${endDate}` : ''}.`
+      : data.certificateType === 'MERIT'
+        ? `in recognition of outstanding merit and performance${eventName ? ` in ${eventName}` : ''}${event.eventDate ? ` on ${formatDate(event.eventDate)}` : ''}.`
+        : data.certificateType === 'ACHIEVEMENT'
+          ? `in recognition of the verified achievement${eventName ? ` in ${eventName}` : ''}${event.eventDate ? ` on ${formatDate(event.eventDate)}` : ''}.`
+          : `for participating in ${eventName || 'the event'}${event.eventDate ? ` on ${formatDate(event.eventDate)}` : ''}.`);
 
-  const qrPayloadText = [
+  const qrPayloadText = data.verificationUrl || [
     'BARROWNZ LEARNING ACADEMY',
     'OFFICIAL CERTIFICATE RECORD',
     `Certificate ID: ${certId}`,
-    `Name: ${studentName}`,
+    studentName ? `Name: ${studentName}` : null,
     studentStream || studentCollege
       ? `Academic: ${[studentStream, studentCollege].filter(Boolean).join(' - ')}`
       : null,
     `Type: ${certTypeLabel}`,
-    `Course: ${courseTitle}`,
+    isTraining && courseTitle ? `Course: ${courseTitle}` : null,
     data.duration ? `Duration: ${data.duration}` : null,
     data.trainingStartDate || data.trainingEndDate ? `Period: ${startDate} to ${endDate}` : null,
-    `Issue Date: ${issueDate}`,
+    issueDate ? `Issue Date: ${issueDate}` : null,
+    ...Object.entries(event).filter(([, value]) => String(value || '').trim()).map(([key, value]) => `${key}: ${value}`),
     '',
     'For verification or queries, contact:',
     'Barrownz Learning Academy (HR / Admin)',
@@ -326,7 +340,7 @@ export default function CertificateTemplate({
               textShadow: '0 2px 6px rgba(0, 0, 0, 0.28)',
             }}
           >
-            CERTIFICATE
+            {data.title || data.heading || 'CERTIFICATE'}
           </h1>
           <div
             style={{
@@ -448,14 +462,13 @@ export default function CertificateTemplate({
             wordBreak: 'break-word',
           }}
         >
-          <span>This is to certify that Mr./Ms. </span>
+          <span>{data.introductoryStatement || 'This certificate is proudly presented to'} </span>
           <span
             style={{
               display: 'inline-block',
-              minWidth: 220,
-              borderBottom: '1.5px solid #334155',
-              padding: '0 14px',
-              fontSize: 18.5,
+            minWidth: 0,
+            padding: '0 8px',
+            fontSize: 24,
               fontWeight: 700,
               color: '#0f172a',
               letterSpacing: '0.02em',
@@ -463,7 +476,7 @@ export default function CertificateTemplate({
           >
             {studentName}
           </span>
-          {(studentStream || studentCollege) && (
+          {isTraining && (studentStream || studentCollege) && (
             <>
               <span> of </span>
               <span
@@ -476,7 +489,7 @@ export default function CertificateTemplate({
                   color: '#0f172a',
                 }}
               >
-                {studentStream || '—'}
+                {studentStream}
               </span>
               <span> from </span>
               <span
@@ -489,67 +502,25 @@ export default function CertificateTemplate({
                   color: '#0f172a',
                 }}
               >
-                {studentCollege || '—'}
+                {studentCollege}
               </span>
             </>
           )}
-          <span> has successfully completed </span>
-          <span
-            style={{
-              display: 'inline-block',
-              minWidth: 110,
-              borderBottom: '1px solid #334155',
-              padding: '0 10px',
-              fontWeight: 600,
-              color: '#0f172a',
-            }}
-          >
-            {duration}
-          </span>
-          <span> training in </span>
-          <span
-            style={{
-              display: 'inline-block',
-              minWidth: 240,
-              borderBottom: '1px solid #334155',
-              padding: '0 12px',
-              fontWeight: 600,
-              color: '#0f172a',
-            }}
-          >
-            {courseTitle}
-          </span>
-          <span> organized by our institution from </span>
-          <span
-            style={{
-              display: 'inline-block',
-              minWidth: 125,
-              borderBottom: '1px solid #334155',
-              padding: '0 10px',
-              fontWeight: 600,
-              color: '#0f172a',
-            }}
-          >
-            {startDate}
-          </span>
-          <span> to </span>
-          <span
-            style={{
-              display: 'inline-block',
-              minWidth: 125,
-              borderBottom: '1px solid #334155',
-              padding: '0 10px',
-              fontWeight: 600,
-              color: '#0f172a',
-            }}
-          >
-            {endDate}
-          </span>
-          <span>.</span>
+          <div style={{ marginTop: 12, fontSize: 21, lineHeight: 1.55, fontWeight: 500, color: '#1e293b' }}>{bodyWording}</div>
+          {data.certificateType === 'ACHIEVEMENT' && [
+            ['Score', event.score || data.gradeOrScore], ['Grade', event.grade], ['Rank', event.rank], ['Achievement', event.achievement],
+          ].filter(([, value]) => String(value || '').trim()).length > 0 && <div style={{ marginTop: 14, display: 'flex', justifyContent: 'center', gap: 20, fontSize: 14, color: '#334155' }}>
+            {[['Score', event.score || data.gradeOrScore], ['Grade', event.grade], ['Rank', event.rank], ['Achievement', event.achievement]].filter(([, value]) => String(value || '').trim()).map(([label, value]) => <span key={label}><b>{label}:</b> {value}</span>)}
+          </div>}
+          {!isTraining && [
+            ['Topic', event.eventTopic], ['Venue', event.eventVenue], ['Duration', event.eventDuration], ['Trainer', event.trainerName], ['Speaker', event.speakerName],
+          ].filter(([, value]) => String(value || '').trim()).length > 0 && <div style={{ marginTop: 12, display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: '6px 20px', fontSize: 13, color: '#475569' }}>
+            {[['Topic', event.eventTopic], ['Venue', event.eventVenue], ['Duration', event.eventDuration], ['Trainer', event.trainerName], ['Speaker', event.speakerName]].filter(([, value]) => String(value || '').trim()).map(([label, value]) => <span key={label}><b>{label}:</b> {value}</span>)}
+          </div>}
         </div>
 
         <p style={{ fontSize: 16, fontWeight: 700, color: '#0f172a', marginTop: 18 }}>
-          We wish him/her the best for his/her career.
+          {data.closingMessage || ''}
         </p>
       </div>
 
@@ -623,7 +594,7 @@ export default function CertificateTemplate({
             style={{ width: 108, height: 108, objectFit: 'contain', marginBottom: -26, pointerEvents: 'none' }}
           />
           <div style={{ width: '100%', borderTop: '1px solid #334155', paddingTop: 5, textAlign: 'center' }}>
-            <p style={{ fontSize: 13, fontWeight: 700, color: '#1e293b', margin: 0 }}>Signature</p>
+            <p style={{ fontSize: 13, fontWeight: 700, color: '#1e293b', margin: 0 }}>{data.signatureDesignation || 'Signature'}</p>
           </div>
         </div>
       </div>
@@ -651,7 +622,7 @@ export default function CertificateTemplate({
           letterSpacing="0.8"
           transform="rotate(-90 14 210)"
         >
-          www.barrownzlearning.com
+          {data.websiteUrl || data.websiteText || 'www.barrownzlearning.com'}
         </text>
       </svg>
     </div>
