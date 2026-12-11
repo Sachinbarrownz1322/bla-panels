@@ -157,7 +157,7 @@ export default function StudentCertificatesPage() {
                     try {
                       const canvas = await html2canvas(el, { scale: 2, useCORS: true });
                       const link = document.createElement('a');
-                      link.download = `${buildCertificateFilename(previewCert, previewCert.user).replace(/\.pdf$/i, '')}.png`;
+                      link.download = `${buildCertificateFilename(previewCert, previewCert.user).replace(/\.(pdf|png)$/i, '')}.png`;
                       link.href = canvas.toDataURL('image/png');
                       link.click();
                     } catch (err) {

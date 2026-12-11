@@ -44,14 +44,33 @@ const typePlaceholders = {
 };
 
 function resolveTemplatePreview(template, values) {
+  const ev = values.eventData || {};
   const tokens = {
-    studentName: values.studentName || '', courseName: values.courseName || '',
-    trainingDuration: values.trainingDuration || '', startDate: values.startDate || '',
-    endDate: values.endDate || '', issueDate: values.issueDate || '',
-    certificateId: values.certificateId || '', qrCode: values.qrCode || '',
+    studentName: values.studentName || 'Student Name',
+    courseName: values.courseName || 'Course / Program',
+    trainingDuration: values.trainingDuration || '—',
+    startDate: values.startDate || 'DD-MM-YYYY',
+    endDate: values.endDate || 'DD-MM-YYYY',
+    issueDate: values.issueDate || 'DD-MM-YYYY',
+    certificateId: values.certificateId || '',
+    qrCode: values.qrCode || '',
+    organizationName: template?.organizationName || values.organizationName || 'Barrownz Learning Academy',
+    assessmentName: ev.assessmentName || values.assessmentName || 'Assessment',
+    workshopName: ev.workshopName || values.workshopName || 'Workshop',
+    seminarName: ev.seminarName || values.seminarName || 'Seminar',
+    eventTopic: ev.eventTopic || values.eventTopic || 'Event',
+    eventDate: ev.eventDate || values.eventDate || 'DD-MM-YYYY',
+    eventVenue: ev.eventVenue || values.eventVenue || '',
+    trainerName: ev.trainerName || values.trainerName || '',
+    speakerName: ev.speakerName || values.speakerName || '',
+    eventDuration: ev.eventDuration || values.eventDuration || '',
+    score: ev.score || values.score || '',
+    grade: ev.grade || values.grade || '',
+    rank: ev.rank || values.rank || '',
+    achievement: ev.achievement || values.achievement || '',
   };
   const resolve = (value) => {
-    if (typeof value === 'string') return value.replace(/{{\s*(studentName|courseName|trainingDuration|startDate|endDate|issueDate|certificateId|qrCode)\s*}}/g, (_match, key) => tokens[key]);
+    if (typeof value === 'string') return value.replace(/{{\s*([A-Za-z][A-Za-z0-9]*)\s*}}/g, (_match, key) => tokens[key] ?? '');
     if (Array.isArray(value)) return value.map(resolve);
     if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, resolve(child)]));
     return value;
@@ -150,9 +169,6 @@ export default function AdminCertificatesPage() {
     const printRoot = document.querySelector('[data-certificate-print-portal]');
     if (!printRoot) return;
     if (document.fonts?.ready) await document.fonts.ready;
-    for (let attempt = 0; attempt < 100 && !printRoot.querySelector('img[alt="Verification QR"]'); attempt += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 50));
-    }
     await Promise.all(Array.from(printRoot.querySelectorAll('img')).map((img) => {
       if (img.complete) return img.decode?.().catch(() => {}) || Promise.resolve();
       return new Promise((resolve) => {
@@ -170,12 +186,12 @@ export default function AdminCertificatesPage() {
     certificateId: 'BLA-REGISTERED-DRAFT',
     certificateType: form.certificateType,
     studentName: selectedStudent?.name || '',
-    courseTitle: form.certificateType === 'TRAINING_COMPLETION' ? (selectedCourse?.title || '') : '',
+    courseTitle: ['TRAINING_COMPLETION', 'INTERNSHIP'].includes(form.certificateType) ? (selectedCourse?.title || '') : '',
     themeConfig: theme,
     templateConfig: { ...templateForm, title: templateForm.heading, institutionName: templateForm.organizationName, studentCollege: form.collegeName, signatoryName: templateForm.signatureDesignation, websiteUrl: templateForm.websiteText },
-    duration: form.certificateType === 'TRAINING_COMPLETION' ? form.duration : '',
-    trainingStartDate: form.certificateType === 'TRAINING_COMPLETION' ? form.startDate : null,
-    trainingEndDate: form.certificateType === 'TRAINING_COMPLETION' ? form.endDate : null,
+    duration: ['TRAINING_COMPLETION', 'INTERNSHIP'].includes(form.certificateType) ? form.duration : '',
+    trainingStartDate: ['TRAINING_COMPLETION', 'INTERNSHIP'].includes(form.certificateType) ? form.startDate : null,
+    trainingEndDate: ['TRAINING_COMPLETION', 'INTERNSHIP'].includes(form.certificateType) ? form.endDate : null,
     eventData,
     issueDate: form.issueDate,
     verificationUrl: '',
@@ -204,11 +220,11 @@ export default function AdminCertificatesPage() {
           courseId: form.courseId,
           batchId: form.batchId || null,
           certificateType: form.certificateType,
-          gradeOrScore: form.certificateType === 'ACHIEVEMENT' ? form.gradeOrScore : '',
+          gradeOrScore: ['ACHIEVEMENT', 'MERIT'].includes(form.certificateType) ? form.gradeOrScore : '',
           issueDate: form.issueDate || undefined,
-          trainingStartDate: form.certificateType === 'TRAINING_COMPLETION' ? form.startDate || undefined : undefined,
-          trainingEndDate: form.certificateType === 'TRAINING_COMPLETION' ? form.endDate || undefined : undefined,
-          duration: form.certificateType === 'TRAINING_COMPLETION' ? form.duration || '' : '',
+          trainingStartDate: ['TRAINING_COMPLETION', 'INTERNSHIP'].includes(form.certificateType) ? form.startDate || undefined : undefined,
+          trainingEndDate: ['TRAINING_COMPLETION', 'INTERNSHIP'].includes(form.certificateType) ? form.endDate || undefined : undefined,
+          duration: ['TRAINING_COMPLETION', 'INTERNSHIP'].includes(form.certificateType) ? form.duration || '' : '',
           eventData,
           category,
           themeConfig: theme,
@@ -586,14 +602,20 @@ export default function AdminCertificatesPage() {
         <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 print:hidden">
           <form onSubmit={handleManualIssue} className="xl:col-span-5 rounded-2xl bg-white p-5 shadow-sm space-y-3">
             <h2 className="text-base font-bold text-[#2E3192]">Manual Student Certificate</h2>
-            <label className="block text-xs font-semibold">Certificate type *<select value={manualForm.certificateType} onChange={(e)=>setManualForm((p)=>({...p,certificateType:e.target.value,eventData:{}}))} className="mt-1 w-full rounded-lg px-3 py-2">{certificateTypes.map(([type,label])=><option key={type} value={type}>{label}</option>)}</select></label>
+            <label className="block text-xs font-semibold">Certificate type *<select value={manualForm.certificateType} onChange={(e)=>{
+              const nextType = e.target.value;
+              setManualForm((p)=>({...p,certificateType:nextType,eventData:{}}));
+              const nextTpl = settings?.templateConfigs?.[nextType] || (nextType === 'TRAINING_COMPLETION' ? settings?.templateConfig : null);
+              if (nextTpl) setTemplateForm(nextTpl);
+            }} className="mt-1 w-full rounded-lg px-3 py-2">{certificateTypes.map(([type,label])=><option key={type} value={type}>{label}</option>)}</select></label>
             {[
-              ['studentName','Student Full Name','text',true],...(manualForm.certificateType==='TRAINING_COMPLETION'?[['courseTitle','Course Name','text',true],['duration','Training Duration','text',true],['trainingStartDate','Training Start Date','date',true],['trainingEndDate','Training End Date','date',true]]:[]),['issueDate','Certificate Issue Date','date',true],['studentEmail','Student Email','email',false],['contactNumber','Contact Number','text',false],['institutionName','Institution / College','text',false],['remarks','Remarks','text',false],
+              ['studentName','Student Full Name','text',true],...(['TRAINING_COMPLETION','INTERNSHIP'].includes(manualForm.certificateType)?[['courseTitle',manualForm.certificateType==='INTERNSHIP'?'Internship Title / Domain':'Course Name','text',true],['duration','Duration (e.g. 45 Days)','text',true],['trainingStartDate','Start Date','date',true],['trainingEndDate','End Date','date',true]]:[]),['issueDate','Certificate Issue Date','date',true],['studentEmail','Student Email','email',false],['contactNumber','Contact Number','text',false],['institutionName','Institution / College','text',false],['remarks','Remarks','text',false],
             ].map(([key,label,type,required]) => <label key={key} className="block text-xs font-semibold text-slate-700">{label}{required && ' *'}<input required={required} type={type} value={manualForm[key]} onChange={(e) => setManualForm((p) => ({...p,[key]:e.target.value}))} className="mt-1 w-full rounded-lg px-3 py-2" /></label>)}
-            {manualForm.certificateType!=='TRAINING_COMPLETION' && <div className="grid grid-cols-2 gap-2">{[
-              [manualForm.certificateType==='WORKSHOP_PARTICIPATION'?'workshopName':manualForm.certificateType==='SEMINAR_PARTICIPATION'?'seminarName':'assessmentName',manualForm.certificateType==='WORKSHOP_PARTICIPATION'?'Workshop Name':manualForm.certificateType==='SEMINAR_PARTICIPATION'?'Seminar Name':'Assessment / Quiz Name',true],['eventDate','Event Date',true],
-              ...(manualForm.certificateType==='ACHIEVEMENT'?[['score','Score',false],['grade','Grade',false],['rank','Rank',false],['achievement','Achievement',false]]:[]),
-              ...(['WORKSHOP_PARTICIPATION','SEMINAR_PARTICIPATION'].includes(manualForm.certificateType)?[['eventTopic','Topic',false],['eventVenue','Venue',false],['eventDuration','Event Duration',false],[manualForm.certificateType==='SEMINAR_PARTICIPATION'?'speakerName':'trainerName',manualForm.certificateType==='SEMINAR_PARTICIPATION'?'Speaker':'Trainer',false]]:[]),
+            {!['TRAINING_COMPLETION','INTERNSHIP'].includes(manualForm.certificateType) && <div className="grid grid-cols-2 gap-2">{[
+              [['WORKSHOP','WORKSHOP_PARTICIPATION'].includes(manualForm.certificateType)?'workshopName':manualForm.certificateType==='SEMINAR_PARTICIPATION'?'seminarName':manualForm.certificateType==='INDUSTRIAL_VISIT'?'eventTopic':'assessmentName',['WORKSHOP','WORKSHOP_PARTICIPATION'].includes(manualForm.certificateType)?'Workshop Name':manualForm.certificateType==='SEMINAR_PARTICIPATION'?'Seminar Name':manualForm.certificateType==='INDUSTRIAL_VISIT'?'Industrial Visit Title':'Assessment / Quiz Name',true],['eventDate','Event Date',true],
+              ...(['ACHIEVEMENT','MERIT'].includes(manualForm.certificateType)?[['score','Score',false],['grade','Grade',false],['rank','Rank',false],['achievement','Achievement',false]]:[]),
+              ...(['WORKSHOP','WORKSHOP_PARTICIPATION','SEMINAR_PARTICIPATION'].includes(manualForm.certificateType)?[['eventTopic','Topic',false],['eventVenue','Venue',false],['eventDuration','Event Duration',false],[manualForm.certificateType==='SEMINAR_PARTICIPATION'?'speakerName':'trainerName',manualForm.certificateType==='SEMINAR_PARTICIPATION'?'Speaker':'Trainer',false]]:[]),
+              ...(manualForm.certificateType==='INDUSTRIAL_VISIT'?[['eventVenue','Organization / Site',false],['eventDuration','Duration',false]]:[]),
             ].map(([key,label,required])=><label key={key} className="block text-xs font-semibold">{label}{required&&' *'}<input required={required} type={key==='eventDate'?'date':'text'} value={manualForm.eventData?.[key]||''} onChange={(e)=>setManualForm((p)=>({...p,eventData:{...p.eventData,[key]:e.target.value}}))} className="mt-1 w-full rounded-lg px-3 py-2" /></label>)}</div>}
             <p className="text-xs text-slate-500">No LMS account will be created. Check the preview before issuing.</p>
             <button disabled={issuing} className="w-full rounded-xl bg-emerald-600 py-2.5 font-bold text-white">{issuing ? 'Issuing…' : 'Issue Manual Certificate'}</button>

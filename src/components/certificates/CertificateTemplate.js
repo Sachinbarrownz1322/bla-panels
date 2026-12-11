@@ -170,14 +170,22 @@ export default function CertificateTemplate({
   const isInternship = data.certificateType === 'INTERNSHIP';
   const eventName = event.assessmentName || event.workshopName || event.seminarName || event.eventTopic || event.eventName || '';
   const bodyWording = data.mainWording || (isTraining
-    ? `for successfully completing the training program in ${courseTitle}${duration ? ` with a duration of ${duration}` : ''}, conducted by ${data.organizationName || 'Barrownz Learning Academy'}${startDate ? ` from ${startDate}` : ''}${endDate ? ` to ${endDate}` : ''}.`
+    ? `for successfully completing the ${courseTitle || 'training'} training program conducted by ${data.organizationName || 'Barrownz Learning Academy'}.${duration || (startDate && endDate) ? ` The training program was completed${duration ? ` over a duration of ${duration}` : ''}${startDate && endDate ? `, from ${startDate} to ${endDate}` : ''}.` : ''}`
     : isInternship
-      ? `for successfully completing the internship in ${courseTitle}${duration ? ` with a duration of ${duration}` : ''}, conducted by ${data.organizationName || 'Barrownz Learning Academy'}${startDate ? ` from ${startDate}` : ''}${endDate ? ` to ${endDate}` : ''}.`
-      : data.certificateType === 'MERIT'
-        ? `in recognition of outstanding merit and performance${eventName ? ` in ${eventName}` : ''}${event.eventDate ? ` on ${formatDate(event.eventDate)}` : ''}.`
-        : data.certificateType === 'ACHIEVEMENT'
-          ? `in recognition of the verified achievement${eventName ? ` in ${eventName}` : ''}${event.eventDate ? ` on ${formatDate(event.eventDate)}` : ''}.`
-          : `for participating in ${eventName || 'the event'}${event.eventDate ? ` on ${formatDate(event.eventDate)}` : ''}.`);
+      ? `for successfully completing the internship${courseTitle ? ` in ${courseTitle}` : ''}${duration ? ` with a duration of ${duration}` : ''}, conducted by ${data.organizationName || 'Barrownz Learning Academy'}${startDate ? ` from ${startDate}` : ''}${endDate ? ` to ${endDate}` : ''}.`
+      : data.certificateType === 'ASSESSMENT_PARTICIPATION'
+        ? `for participation in ${eventName || 'the assessment'}${event.eventDate ? ` on ${formatDate(event.eventDate)}` : ''}.`
+        : data.certificateType === 'WORKSHOP' || data.certificateType === 'WORKSHOP_PARTICIPATION'
+          ? `for participating in the workshop${eventName ? ` ${eventName}` : ''}${event.eventDate ? ` on ${formatDate(event.eventDate)}` : ''}.`
+          : data.certificateType === 'INDUSTRIAL_VISIT'
+            ? `for participating in the industrial visit${eventName ? ` ${eventName}` : ''}${event.eventDate ? ` on ${formatDate(event.eventDate)}` : ''}.`
+            : data.certificateType === 'SEMINAR_PARTICIPATION'
+              ? `for participating in the seminar${eventName ? ` ${eventName}` : ''}${event.eventDate ? ` on ${formatDate(event.eventDate)}` : ''}.`
+              : data.certificateType === 'MERIT'
+                ? `in recognition of outstanding merit and performance${eventName ? ` in ${eventName}` : ''}${event.eventDate ? ` on ${formatDate(event.eventDate)}` : ''}.`
+                : data.certificateType === 'ACHIEVEMENT'
+                  ? `in recognition of the verified achievement${eventName ? ` in ${eventName}` : ''}${event.eventDate ? ` on ${formatDate(event.eventDate)}` : ''}.`
+                  : `for participating in ${eventName || 'the event'}${event.eventDate ? ` on ${formatDate(event.eventDate)}` : ''}.`);
 
   const qrPayloadText = data.verificationUrl || [
     'BARROWNZ LEARNING ACADEMY',
@@ -476,9 +484,9 @@ export default function CertificateTemplate({
           >
             {studentName}
           </span>
-          {isTraining && (studentStream || studentCollege) && (
+          {(isTraining || isInternship) && studentStream && (
             <>
-              <span> of </span>
+              <span>, a student of </span>
               <span
                 style={{
                   display: 'inline-block',
@@ -491,7 +499,11 @@ export default function CertificateTemplate({
               >
                 {studentStream}
               </span>
-              <span> from </span>
+            </>
+          )}
+          {(isTraining || isInternship) && studentCollege && (
+            <>
+              <span>{studentStream ? ' at ' : ', a student at '}</span>
               <span
                 style={{
                   display: 'inline-block',
@@ -507,7 +519,7 @@ export default function CertificateTemplate({
             </>
           )}
           <div style={{ marginTop: 12, fontSize: 21, lineHeight: 1.55, fontWeight: 500, color: '#1e293b' }}>{bodyWording}</div>
-          {data.certificateType === 'ACHIEVEMENT' && [
+          {(data.certificateType === 'ACHIEVEMENT' || data.certificateType === 'MERIT') && [
             ['Score', event.score || data.gradeOrScore], ['Grade', event.grade], ['Rank', event.rank], ['Achievement', event.achievement],
           ].filter(([, value]) => String(value || '').trim()).length > 0 && <div style={{ marginTop: 14, display: 'flex', justifyContent: 'center', gap: 20, fontSize: 14, color: '#334155' }}>
             {[['Score', event.score || data.gradeOrScore], ['Grade', event.grade], ['Rank', event.rank], ['Achievement', event.achievement]].filter(([, value]) => String(value || '').trim()).map(([label, value]) => <span key={label}><b>{label}:</b> {value}</span>)}

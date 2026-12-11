@@ -10,6 +10,7 @@ export default function AdminResultsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [quickIssueType, setQuickIssueType] = useState('MERIT');
 
   const loadResults = async () => {
     setLoading(true);
@@ -31,8 +32,6 @@ export default function AdminResultsPage() {
     setError('');
     setMessage('');
     try {
-      const grade =
-        r.percentage >= 90 ? 'A+' : r.percentage >= 75 ? 'A' : r.percentage >= 60 ? 'B' : 'C';
       const res = await apiRequest('/certificates', {
         method: 'POST',
         body: JSON.stringify({
@@ -41,12 +40,13 @@ export default function AdminResultsPage() {
           batchId: r.assessment?.batch?._id || null,
           assessmentId: r.assessment?._id,
           submissionId: r._id,
-          certificateType: 'MERIT',
-          gradeOrScore: `${grade} (${r.percentage}%)`,
+          certificateType: quickIssueType,
+          gradeOrScore: `${r.percentage}%`,
           eventData: {
             assessmentName: r.assessment?.title || r.assessment?.course?.title || 'Assessment',
             eventDate: r.submittedAt ? new Date(r.submittedAt).toISOString().slice(0, 10) : new Date().toISOString().slice(0, 10),
-            score: `${r.percentage}%`, grade, achievement: 'Passed assessment',
+            score: `${r.percentage}%`,
+            achievement: 'Passed assessment',
           },
         }),
       });
@@ -63,6 +63,17 @@ export default function AdminResultsPage() {
         <p className="text-xs text-slate-500">
           Review all student exam submissions and issue official certificates for passed candidates.
         </p>
+      </div>
+      <div className="flex items-center gap-2 text-xs">
+        <label className="font-semibold text-slate-700">Quick-issue category</label>
+        <select
+          value={quickIssueType}
+          onChange={(e) => setQuickIssueType(e.target.value)}
+          className="border border-slate-200 rounded-lg px-3 py-2 bg-white"
+        >
+          <option value="MERIT">Merit</option>
+          <option value="ACHIEVEMENT">Achievement</option>
+        </select>
       </div>
 
       {error && (

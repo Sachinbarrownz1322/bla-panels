@@ -75,6 +75,7 @@ export default function HRCertificatesPage() {
   });
 
   const [printCert, setPrintCert] = useState(null);
+  const [printPdfJob, setPrintPdfJob] = useState(null);
 
   const isAdmin = userRole === 'ADMIN' || userRole === 'SUPER_ADMIN';
 
@@ -123,16 +124,27 @@ export default function HRCertificatesPage() {
       courseTitle: courseObj?.title || cert.course?.title || cert.courseTitle || 'Course',
       theme: cert.themeConfig || theme,
     });
+    setPrintPdfJob({ filename });
+  };
 
-    setTimeout(async () => {
+  useEffect(() => {
+    if (!printPdfJob) return;
+    let active = true;
+    const generate = async () => {
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+      if (!active) return;
       try {
         const el = document.getElementById('hr-print-certificate-inner');
-        await downloadCertificatePdf(el, filename);
+        await downloadCertificatePdf(el, printPdfJob.filename);
       } catch (err) {
         setError(err.message || 'Failed to generate PDF');
+      } finally {
+        setPrintPdfJob(null);
       }
-    }, 450);
-  };
+    };
+    generate();
+    return () => { active = false; };
+  }, [printPdfJob]);
 
   const handleSendOtp = async () => {
     const targetEmail = entryMode === 'manual' ? form.studentEmail : selectedStudent?.email;

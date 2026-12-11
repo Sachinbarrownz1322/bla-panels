@@ -32,7 +32,7 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
     certificateConfig: {
       enabled: false,
       template: 'BLA_PARTICIPATION_DEFAULT',
-      certificateType: 'PARTICIPATION',
+      certificateType: 'ASSESSMENT_PARTICIPATION',
       title: 'Certificate of Participation',
       statement:
         'This is to certify that [Student Name] has participated in [Assessment Name] held on [Issue Date] (Certificate No: [Certificate Number]).',
@@ -63,7 +63,7 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
     certificateConfig: {
       enabled: false,
       template: 'BLA_PARTICIPATION_DEFAULT',
-      certificateType: 'PARTICIPATION',
+      certificateType: 'ASSESSMENT_PARTICIPATION',
       title: 'Certificate of Participation',
       statement:
         'This is to certify that [Student Name] has participated in [Assessment Name] held on [Issue Date] (Certificate No: [Certificate Number]).',
@@ -162,6 +162,15 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
         negativePenalty: 0.25,
         startTime: '',
         endTime: '',
+        certificateConfig: {
+          enabled: false,
+          template: 'BLA_PARTICIPATION_DEFAULT',
+          certificateType: 'ASSESSMENT_PARTICIPATION',
+          title: 'Certificate of Participation',
+          statement: 'This is to certify that [Student Name] has participated in [Assessment Name] held on [Issue Date] (Certificate No: [Certificate Number]).',
+          issuingOrganization: 'Barrownz Learning Academy',
+          authorizedSignatory: 'Director, Barrownz Learning Academy',
+        },
       });
       setMessage('Assessment created successfully');
       loadData();
@@ -942,6 +951,40 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
                   <div className="space-y-2.5 pt-1">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       <div>
+                        <label className="block font-semibold mb-1">Certificate Category</label>
+                        <select
+                          value={form.certificateConfig.certificateType}
+                          onChange={(e) =>
+                            setForm((p) => ({
+                              ...p,
+                              certificateConfig: { ...p.certificateConfig, certificateType: e.target.value },
+                            }))
+                          }
+                          className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white"
+                        >
+                          <option value="ASSESSMENT_PARTICIPATION">Assessment Participation</option>
+                          <option value="ACHIEVEMENT">Achievement (passing required)</option>
+                          <option value="MERIT">Merit (passing required)</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block font-semibold mb-1">Certificate Category</label>
+                        <select
+                          value={form.certificateConfig.certificateType}
+                          onChange={(e) =>
+                            setForm((p) => ({
+                              ...p,
+                              certificateConfig: { ...p.certificateConfig, certificateType: e.target.value },
+                            }))
+                          }
+                          className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white"
+                        >
+                          <option value="ASSESSMENT_PARTICIPATION">Assessment Participation</option>
+                          <option value="ACHIEVEMENT">Achievement (passing required)</option>
+                          <option value="MERIT">Merit (passing required)</option>
+                        </select>
+                      </div>
+                      <div>
                         <label className="block font-semibold mb-1">Template</label>
                         <select
                           value={form.certificateConfig.template}
@@ -1127,124 +1170,6 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
                 )}
               </div>
 
-              {/* Certificate Configuration */}
-              <div className="border border-slate-200 rounded-xl p-3.5 bg-slate-50/70 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="font-bold text-slate-800">Certificate Configuration</span>
-                  <label className="inline-flex items-center gap-2 font-semibold cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(form.certificateConfig?.enabled)}
-                      onChange={(e) =>
-                        setForm((p) => ({
-                          ...p,
-                          certificateConfig: { ...p.certificateConfig, enabled: e.target.checked },
-                        }))
-                      }
-                    />
-                    <span>Enable Certificate</span>
-                  </label>
-                </div>
-
-                {form.certificateConfig?.enabled && (
-                  <div className="space-y-2.5 pt-1">
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      <div>
-                        <label className="block font-semibold mb-1">Template</label>
-                        <select
-                          value={form.certificateConfig.template}
-                          onChange={(e) =>
-                            setForm((p) => ({
-                              ...p,
-                              certificateConfig: { ...p.certificateConfig, template: e.target.value },
-                            }))
-                          }
-                          className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white"
-                        >
-                          <option value="BLA_PARTICIPATION_DEFAULT">BLA Official Participation</option>
-                          <option value="BLA_CLASSIC_NAVY">BLA Classic Navy</option>
-                        </select>
-                      </div>
-                      <div>
-                        <label className="block font-semibold mb-1">Certificate Title</label>
-                        <input
-                          type="text"
-                          value={form.certificateConfig.title}
-                          onChange={(e) =>
-                            setForm((p) => ({
-                              ...p,
-                              certificateConfig: { ...p.certificateConfig, title: e.target.value },
-                            }))
-                          }
-                          className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white"
-                        />
-                      </div>
-                      <div>
-                        <label className="block font-semibold mb-1">Issuing Organization</label>
-                        <input
-                          type="text"
-                          value={form.certificateConfig.issuingOrganization}
-                          onChange={(e) =>
-                            setForm((p) => ({
-                              ...p,
-                              certificateConfig: { ...p.certificateConfig, issuingOrganization: e.target.value },
-                            }))
-                          }
-                          className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white"
-                        />
-                      </div>
-                      <div>
-                        <label className="block font-semibold mb-1">Authorized Signatory</label>
-                        <input
-                          type="text"
-                          value={form.certificateConfig.authorizedSignatory}
-                          onChange={(e) =>
-                            setForm((p) => ({
-                              ...p,
-                              certificateConfig: { ...p.certificateConfig, authorizedSignatory: e.target.value },
-                            }))
-                          }
-                          className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white"
-                        />
-                      </div>
-                    </div>
-
-                    <div>
-                      <label className="block font-semibold mb-1">
-                        Certificate Statement (Placeholders: [Student Name], [Assessment Name], [Issue Date], [Certificate Number])
-                      </label>
-                      <textarea
-                        rows={2}
-                        value={form.certificateConfig.statement}
-                        onChange={(e) =>
-                          setForm((p) => ({
-                            ...p,
-                            certificateConfig: { ...p.certificateConfig, statement: e.target.value },
-                          }))
-                        }
-                        className="w-full border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white"
-                      />
-                    </div>
-
-                    <div className="border border-blue-200 rounded-xl p-3 bg-white text-center space-y-1">
-                      <p className="text-[10px] font-bold uppercase tracking-widest text-[#2E3192]">
-                        {form.certificateConfig.issuingOrganization} — Preview
-                      </p>
-                      <p className="text-sm font-extrabold text-slate-900">{form.certificateConfig.title}</p>
-                      <p className="text-[11px] text-slate-600">
-                        {form.certificateConfig.statement
-                          .replace('[Student Name]', 'Sample Student')
-                          .replace('[Assessment Name]', form.title || 'Sample Assessment')
-                          .replace('[Issue Date]', new Date().toLocaleDateString())
-                          .replace('[Certificate Number]', 'BLA-CERT-SAMPLE')}
-                      </p>
-                      <p className="text-[10px] font-semibold text-slate-500 pt-1">
-                        Signatory: {form.certificateConfig.authorizedSignatory}
-                      </p>
-                    </div>
-                  </div>
-                )}
-              </div>
               <textarea
                 required
                 rows={2}

@@ -95,6 +95,12 @@ export default function PublicVerifyCertificatePage() {
                   <dd className="font-medium text-slate-800">{cert.duration}</dd>
                 </div>
               )}
+              {['MERIT', 'ACHIEVEMENT'].includes(cert.certificateType) && cert.gradeOrScore && (
+                <div>
+                  <dt className="text-xs text-slate-500">Grade / Score</dt>
+                  <dd className="font-medium text-slate-800">{cert.gradeOrScore}</dd>
+                </div>
+              )}
               {(cert.trainingStartDate || cert.trainingEndDate) && (
                 <div className="col-span-2">
                   <dt className="text-xs text-slate-500">Training Period</dt>
