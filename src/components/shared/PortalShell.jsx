@@ -51,7 +51,7 @@ export default function PortalShell({
       loadNotifications();
     } catch (error) {
       if (error.status === 401) {
-        window.location.href = `${WEBSITE_BASE_URL}/login`;
+        window.location.href = `${WEBSITE_BASE_URL}/login?logged_out=1`;
         return;
       }
       setAuthError(error.message || 'Unable to verify your session. Please try again.');
@@ -104,7 +104,7 @@ export default function PortalShell({
       // ignore
     }
     setTimeout(() => {
-      window.location.href = `${WEBSITE_BASE_URL}/login`;
+      window.location.href = `${WEBSITE_BASE_URL}/login?logged_out=1`;
     }, 900);
   };
 

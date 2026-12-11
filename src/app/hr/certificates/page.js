@@ -659,7 +659,16 @@ export default function HRCertificatesPage() {
                 <select
                   required
                   value={form.studentId}
-                  onChange={(e) => setForm({ ...form, studentId: e.target.value })}
+                  onChange={(e) => {
+                    const sid = e.target.value;
+                    const found = students.find((s) => s._id === sid);
+                    setForm({
+                      ...form,
+                      studentId: sid,
+                      studentStream: found?.otrProfile?.stream || found?.otrProfile?.course || '',
+                      studentCollege: found?.otrProfile?.collegeName || found?.otrProfile?.institutionName || '',
+                    });
+                  }}
                   className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm"
                 >
                   <option value="">-- Select Student --</option>
@@ -669,6 +678,29 @@ export default function HRCertificatesPage() {
                     </option>
                   ))}
                 </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">Stream / Degree</label>
+                  <input
+                    type="text"
+                    value={form.studentStream}
+                    onChange={(e) => setForm({ ...form, studentStream: e.target.value })}
+                    placeholder="e.g. BCA / B.Tech"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-600 mb-1">College / Institution</label>
+                  <input
+                    type="text"
+                    value={form.studentCollege}
+                    onChange={(e) => setForm({ ...form, studentCollege: e.target.value })}
+                    placeholder="Enter college or industry name"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm"
+                  />
+                </div>
               </div>
 
               <div>

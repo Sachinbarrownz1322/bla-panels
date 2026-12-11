@@ -486,7 +486,7 @@ export default function CertificateTemplate({
           </span>
           {(isTraining || isInternship) && studentStream && (
             <>
-              <span>, a student of </span>
+              <span>, a Student of </span>
               <span
                 style={{
                   display: 'inline-block',
@@ -503,7 +503,7 @@ export default function CertificateTemplate({
           )}
           {(isTraining || isInternship) && studentCollege && (
             <>
-              <span>{studentStream ? ' at ' : ', a student at '}</span>
+              <span>{studentStream ? ' at ' : ', a Student at '}</span>
               <span
                 style={{
                   display: 'inline-block',
@@ -519,10 +519,10 @@ export default function CertificateTemplate({
             </>
           )}
           <div style={{ marginTop: 12, fontSize: 21, lineHeight: 1.55, fontWeight: 500, color: '#1e293b' }}>{bodyWording}</div>
-          {(data.certificateType === 'ACHIEVEMENT' || data.certificateType === 'MERIT') && [
-            ['Score', event.score || data.gradeOrScore], ['Grade', event.grade], ['Rank', event.rank], ['Achievement', event.achievement],
-          ].filter(([, value]) => String(value || '').trim()).length > 0 && <div style={{ marginTop: 14, display: 'flex', justifyContent: 'center', gap: 20, fontSize: 14, color: '#334155' }}>
-            {[['Score', event.score || data.gradeOrScore], ['Grade', event.grade], ['Rank', event.rank], ['Achievement', event.achievement]].filter(([, value]) => String(value || '').trim()).map(([label, value]) => <span key={label}><b>{label}:</b> {value}</span>)}
+          {[
+            ['Score', event.score], ['Grade', event.grade || data.gradeOrScore], ['Rank', event.rank], ['Achievement', event.achievement],
+          ].filter(([, value]) => String(value || '').trim()).length > 0 && <div style={{ marginTop: 14, display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: 20, fontSize: 14, color: '#334155' }}>
+            {[['Score', event.score], ['Grade', event.grade || data.gradeOrScore], ['Rank', event.rank], ['Achievement', event.achievement]].filter(([, value]) => String(value || '').trim()).map(([label, value]) => <span key={label}><b>{label}:</b> {value}</span>)}
           </div>}
           {!isTraining && [
             ['Topic', event.eventTopic], ['Venue', event.eventVenue], ['Duration', event.eventDuration], ['Trainer', event.trainerName], ['Speaker', event.speakerName],
