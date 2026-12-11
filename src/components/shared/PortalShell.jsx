@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { LogOut, ShieldCheck, Menu, X, Bell, CheckCheck } from 'lucide-react';
+import { LogOut, ShieldCheck, Menu, X, Bell, CheckCheck, ChevronDown, ChevronRight } from 'lucide-react';
 import { apiRequest, resolveCmsMediaUrl, WEBSITE_BASE_URL } from '../../lib/api';
 import BrandLoader from './BrandLoader';
 import { motion, AnimatePresence } from 'framer-motion';
@@ -20,6 +20,7 @@ export default function PortalShell({
   const [checking, setChecking] = useState(true);
   const [authError, setAuthError] = useState('');
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [expandedGroups, setExpandedGroups] = useState({});
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -171,12 +172,15 @@ export default function PortalShell({
           </button>
         </div>
 
-        <nav className="flex-1 p-4 space-y-1 overflow-y-auto" aria-label="Portal navigation">
+        <nav className="flex-1 p-4 space-y-1 overflow-y-auto scroll-smooth [&::-webkit-scrollbar]:hidden [-ms-overflow-style:none] [scrollbar-width:none]" aria-label="Portal navigation">
           {navItems.map((item, idx) => {
             const isRootPortal = ['/admin', '/hr', '/student', '/trainer'].includes(item.href);
+            const hasChildren = Array.isArray(item.children) && item.children.length > 0;
+            const childActive = hasChildren && item.children.some((c) => pathname === c.href || pathname.startsWith(`${c.href}/`));
             const active =
               pathname === item.href ||
               (!item.exact && !isRootPortal && item.href !== '/' && pathname.startsWith(`${item.href}/`));
+            const isExpanded = expandedGroups[item.href] ?? childActive;
             const prevGroup = idx > 0 ? navItems[idx - 1].group : null;
             const showGroupHeader = item.group && item.group !== prevGroup;
             return (
@@ -186,18 +190,54 @@ export default function PortalShell({
                     {item.group}
                   </p>
                 )}
-                <Link
-                  href={item.href}
-                  onClick={() => setSidebarOpen(false)}
-                  aria-current={active ? 'page' : undefined}
-                  className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${active
-                    ? 'bg-[#0071BC] text-white shadow-sm'
-                    : 'text-slate-200 hover:bg-white/10'
-                    }`}
-                >
-                  {item.icon}
-                  <span>{item.label}</span>
-                </Link>
+                <div className="space-y-0.5">
+                  <div className="flex items-center gap-1">
+                    <Link
+                      href={item.href}
+                      onClick={() => setSidebarOpen(false)}
+                      aria-current={active && !childActive ? 'page' : undefined}
+                      className={`flex-1 flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-semibold transition ${active || childActive
+                        ? 'bg-[#0071BC] text-white shadow-sm'
+                        : 'text-slate-200 hover:bg-white/10'
+                        }`}
+                    >
+                      {item.icon}
+                      <span className="truncate">{item.label}</span>
+                    </Link>
+                    {hasChildren && (
+                      <button
+                        type="button"
+                        aria-label={`Toggle ${item.label} submenu`}
+                        aria-expanded={isExpanded}
+                        onClick={() => setExpandedGroups((prev) => ({ ...prev, [item.href]: !isExpanded }))}
+                        className="p-2 rounded-lg text-slate-200 hover:bg-white/10 transition shrink-0"
+                      >
+                        {isExpanded ? <ChevronDown className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+                      </button>
+                    )}
+                  </div>
+                  {hasChildren && isExpanded && (
+                    <div className="ml-5 pl-3 border-l border-white/15 space-y-0.5 py-0.5">
+                      {item.children.map((child) => {
+                        const isChildActive = pathname === child.href;
+                        return (
+                          <Link
+                            key={child.href}
+                            href={child.href}
+                            onClick={() => setSidebarOpen(false)}
+                            aria-current={isChildActive ? 'page' : undefined}
+                            className={`block px-3 py-1.5 rounded-lg text-[11px] font-medium transition ${isChildActive
+                              ? 'bg-white/20 text-white font-semibold'
+                              : 'text-sky-100/80 hover:text-white hover:bg-white/10'
+                              }`}
+                          >
+                            {child.label}
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               </React.Fragment>
             );
           })}

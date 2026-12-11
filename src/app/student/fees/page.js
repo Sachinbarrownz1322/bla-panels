@@ -443,24 +443,23 @@ export default function StudentFeesPage() {
               </div>
 
               {paymentPlan === 'onetime' && (
-                <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-sky-200 bg-sky-50/70 p-4">
                   <div className="space-y-1">
-                    <span className="inline-block rounded-full bg-emerald-600 px-2.5 py-0.5 text-[11px] font-bold text-white">
-                      RECOMMENDED • 10% INSTANT DISCOUNT
+                    <span className="inline-block rounded-full bg-[#2E3192] px-2.5 py-0.5 text-[11px] font-bold text-white">
+                      ONE-TIME FULL PAYMENT
                     </span>
                     <p className="text-sm font-bold text-slate-900">
-                      Pay {formatINR(Math.round(summary.outstandingBalance * 0.9))} instead of{' '}
-                      <span className="line-through text-slate-400">{formatINR(summary.outstandingBalance)}</span>
+                      Pay full outstanding balance: {formatINR(summary.outstandingBalance)}
                     </p>
-                    <p className="text-xs text-emerald-800">
-                      You save <strong>{formatINR(Math.round(summary.outstandingBalance * 0.1))}</strong> on one-time full payment!
+                    <p className="text-xs text-slate-600">
+                      Clears your remaining course fee in a single transaction.
                     </p>
                   </div>
                   <button
                     type="button"
                     disabled={payState.busy}
                     onClick={() => handlePayNow({ amount: summary.outstandingBalance })}
-                    className="rounded-xl bg-emerald-600 px-5 py-2.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50 cursor-pointer"
+                    className="rounded-xl bg-[#2E3192] px-5 py-2.5 text-xs font-bold text-white hover:bg-[#0071BC] disabled:opacity-50 cursor-pointer"
                   >
                     {payState.busy ? 'Processing...' : `Pay Full Amount (${formatINR(summary.outstandingBalance)})`}
                   </button>

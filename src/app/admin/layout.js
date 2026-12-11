@@ -35,7 +35,17 @@ const ADMIN_NAV = [
   { group: 'Academic Management', label: 'Results', href: '/admin/results', icon: <BarChart3 className="w-4 h-4" /> },
   { group: 'Academic Management', label: 'Certificates', href: '/admin/certificates', icon: <BadgeCheck className="w-4 h-4" /> },
 
-  { group: 'Finance', label: 'Fees & Payments', href: '/admin/fees', icon: <CreditCard className="w-4 h-4" /> },
+  {
+    group: 'Finance',
+    label: 'Fees & Payments',
+    href: '/admin/fees',
+    icon: <CreditCard className="w-4 h-4" />,
+    children: [
+      { label: 'Due, Paid & Registered', href: '/admin/fees' },
+      { label: 'Installments', href: '/admin/fees/installments' },
+      { label: 'Payment History', href: '/admin/fees/history' },
+    ],
+  },
 
   { group: 'People Management', label: 'Users & Trainers', href: '/admin/users', icon: <Users className="w-4 h-4" /> },
   { group: 'People Management', label: 'OTR Verification', href: '/admin/otr', icon: <UserCheck className="w-4 h-4" /> },
@@ -45,7 +55,21 @@ const ADMIN_NAV = [
   { group: 'Communication', label: 'Support Tickets', href: '/admin/support-tickets', icon: <LifeBuoy className="w-4 h-4" /> },
   { group: 'Communication', label: 'Reviews & Ratings', href: '/admin/reviews', icon: <Star className="w-4 h-4" /> },
 
-  { group: 'Website Management', label: 'Website CMS', href: '/admin/cms', icon: <Globe className="w-4 h-4" /> },
+  {
+    group: 'Website Management',
+    label: 'Website CMS',
+    href: '/admin/cms',
+    icon: <Globe className="w-4 h-4" />,
+    children: [
+      { label: 'CMS Overview', href: '/admin/cms' },
+      { label: 'Public Courses', href: '/admin/cms/courses' },
+      { label: 'Jobs & Careers', href: '/admin/cms/jobs' },
+      { label: 'Gallery', href: '/admin/cms/gallery' },
+      { label: 'Page Sections', href: '/admin/cms/sections' },
+      { label: 'Media Library', href: '/admin/cms/media' },
+      { label: 'Site Settings', href: '/admin/cms/settings' },
+    ],
+  },
 
   { group: 'System', label: 'Legacy Archive', href: '/admin/legacy-archive', icon: <Archive className="w-4 h-4" /> },
   { group: 'System', label: 'Audit Logs', href: '/admin/audit-logs', icon: <FileText className="w-4 h-4" /> },

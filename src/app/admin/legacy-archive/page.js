@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Archive, Search, RefreshCw, Eye, X } from 'lucide-react';
 import { apiRequest } from '../../../lib/api';
+import { ErrorState } from '../../../components/shared/StateFeedback';
 
 export default function AdminLegacyArchivePage() {
   const [tables, setTables] = useState([]);
@@ -11,6 +12,7 @@ export default function AdminLegacyArchivePage() {
   const [items, setItems] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, total: 0, totalPages: 1 });
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [viewing, setViewing] = useState(null);
 
   const loadTables = useCallback(async () => {
@@ -25,6 +27,7 @@ export default function AdminLegacyArchivePage() {
   const loadRecords = useCallback(
     async (page = 1) => {
       setLoading(true);
+      setError('');
       try {
         const params = new URLSearchParams({ page: String(page), limit: '25' });
         if (selectedTable) params.set('table', selectedTable);
@@ -32,7 +35,8 @@ export default function AdminLegacyArchivePage() {
         const res = await apiRequest(`/admin/legacy-records?${params.toString()}`);
         setItems(res?.items || []);
         setPagination(res?.pagination || { page: 1, total: 0, totalPages: 1 });
-      } catch {
+      } catch (err) {
+        setError(err.message || "We couldn't load legacy archive records.");
         setItems([]);
       } finally {
         setLoading(false);
