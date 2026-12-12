@@ -57,6 +57,12 @@ export function resolveCmsMediaUrl(url, { fallbackToWebsite = false } = {}) {
 export async function apiRequest(endpoint, options = {}) {
   const url = `${API_BASE_URL}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
   const headers = { ...(options.headers || {}) };
+  if (typeof window !== 'undefined' && !headers['Authorization'] && !headers['authorization']) {
+    const storedToken = window.localStorage.getItem('bla_auth_token');
+    if (storedToken) {
+      headers['Authorization'] = `Bearer ${storedToken}`;
+    }
+  }
   const { timeoutMs = 60000, signal: callerSignal, ...requestOptions } = options;
   const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
   if (isFormData) {
@@ -109,11 +115,22 @@ export async function apiRequest(endpoint, options = {}) {
   }
 
   if (!response.ok) {
+    if (response.status === 401 && typeof window !== 'undefined') {
+      window.localStorage.removeItem('bla_auth_token');
+    }
     const err = new Error(getFriendlyError(response.status, data, endpoint));
     err.status = response.status;
     err.data = data;
     err.code = data?.code;
     throw err;
+  }
+
+  if (typeof window !== 'undefined') {
+    if (/\/auth\/logout(?:\?|$)/i.test(endpoint)) {
+      window.localStorage.removeItem('bla_auth_token');
+    } else if (data?.token) {
+      window.localStorage.setItem('bla_auth_token', data.token);
+    }
   }
 
   return data;
