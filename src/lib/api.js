@@ -58,6 +58,16 @@ export async function apiRequest(endpoint, options = {}) {
   const url = `${API_BASE_URL}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
   const headers = { ...(options.headers || {}) };
   if (typeof window !== 'undefined' && !headers['Authorization'] && !headers['authorization']) {
+    if (window.location.hash && window.location.hash.includes('token=')) {
+      const hashParams = new URLSearchParams(window.location.hash.slice(1));
+      const hashToken = hashParams.get('token');
+      if (hashToken) {
+        window.localStorage.setItem('bla_auth_token', hashToken);
+        hashParams.delete('token');
+        const nextHash = hashParams.toString();
+        window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}${nextHash ? `#${nextHash}` : ''}`);
+      }
+    }
     const storedToken = window.localStorage.getItem('bla_auth_token');
     if (storedToken) {
       headers['Authorization'] = `Bearer ${storedToken}`;
