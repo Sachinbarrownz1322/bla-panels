@@ -33,6 +33,17 @@ export default function HRCertificatesPage() {
   const [certificates, setCertificates] = useState([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [manualModeEnabled, setManualModeEnabled] = useState(true);
+
+  useEffect(() => {
+    apiRequest('/certificates/admin-settings')
+      .then((res) => {
+        if (res?.settings && typeof res.settings.manualStudentCertificateEnabled === 'boolean') {
+          setManualModeEnabled(res.settings.manualStudentCertificateEnabled);
+        }
+      })
+      .catch(() => {});
+  }, []);
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
 
@@ -608,7 +619,22 @@ export default function HRCertificatesPage() {
       )}
 
       <div>
-        <h1 className="text-2xl font-bold text-[#2E3192]">HR Certificate Management</h1>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="text-2xl font-bold text-[#2E3192]">HR Certificate Management</h1>
+            <p className="text-xs text-slate-500 mt-1">Issue official BLA certificates with live theme preview and automatic A4 landscape PDF download.</p>
+          </div>
+          <span
+            className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-bold border ${
+              manualModeEnabled
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                : 'bg-rose-50 text-rose-700 border-rose-200'
+            }`}
+          >
+            <span className={`w-2 h-2 rounded-full ${manualModeEnabled ? 'bg-emerald-500' : 'bg-rose-500'}`} />
+            Manual Mode: {manualModeEnabled ? 'Enabled' : 'Disabled by Admin'}
+          </span>
+        </div>
         <p className="text-sm text-slate-600 mt-1">
           Issue official BLA certificates with live theme preview and automatic A4 landscape PDF download.
         </p>

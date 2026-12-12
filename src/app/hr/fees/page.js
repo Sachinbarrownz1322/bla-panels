@@ -62,6 +62,20 @@ export default function HrFeesPage() {
   const [detailLoading, setDetailLoading] = useState(false);
 
   const [discounts, setDiscounts] = useState([]);
+  const [otrStudents, setOtrStudents] = useState([]);
+  const [courses, setCourses] = useState([]);
+  const [batches, setBatches] = useState([]);
+  const [admitModal, setAdmitModal] = useState(null);
+  const [admitForm, setAdmitForm] = useState({
+    courseId: '',
+    batchId: '',
+    manualCourseFee: '',
+    admissionRemarks: '',
+    paymentMode: 'UPI',
+    initialAmount: '',
+    transactionReference: '',
+    busy: false,
+  });
   const [tab, setTab] = useState('enrollments');
 
   const [payForm, setPayForm] = useState({ open: false, amountPaid: '', paymentMode: 'UPI', transactionRef: '', remarks: '', busy: false });
@@ -78,6 +92,17 @@ export default function HrFeesPage() {
       if (statusFilter) params.set('status', statusFilter);
       if (financialFilter) params.set('financialStatus', financialFilter);
       const res = await apiRequest(`/fees/enrollments?${params.toString()}`);
+      setItems(res.items || []);
+      setPagination(res.pagination || { page: 1, limit: 20, total: 0, totalPages: 1 });
+      Promise.all([
+        apiRequest('/fees/otr-students').catch(() => ({ students: [] })),
+        apiRequest('/courses').catch(() => ({ courses: [] })),
+        apiRequest('/batches').catch(() => ({ batches: [] })),
+      ]).then(([otrRes, cRes, bRes]) => {
+        setOtrStudents(otrRes.students || []);
+        setCourses(cRes.courses || cRes.items || []);
+        setBatches(bRes.batches || bRes.items || []);
+      });
       setItems(res?.items || []);
       setPagination(res?.pagination || { page: 1, limit: 20, total: 0, totalPages: 1 });
     } catch (err) {
@@ -246,7 +271,152 @@ export default function HrFeesPage() {
         >
           Discount Requests ({discounts.length})
         </button>
+        <button
+          type="button"
+          onClick={() => setTab('otr')}
+          className={`px-4 py-2 text-sm font-semibold ${tab === 'otr' ? 'border-b-2 border-[#2E3192] text-[#2E3192]' : 'text-slate-600'}`}
+        >
+          OTR / New Admissions ({otrStudents.length})
+        </button>
       </div>
+
+      {tab === 'otr' && (
+        <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-left">
+              <thead className="bg-slate-50 text-slate-600 border-b">
+                <tr>
+                  <th className="py-3 px-4">Student</th>
+                  <th className="py-3 px-4">OTR No</th>
+                  <th className="py-3 px-4">Stream / College</th>
+                  <th className="py-3 px-4">OTR Fee</th>
+                  <th className="py-3 px-4">Admission Status</th>
+                  <th className="py-3 px-4 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {otrStudents.length === 0 ? (
+                  <tr><td colSpan={6} className="p-6 text-center text-slate-500">No OTR-registered students found.</td></tr>
+                ) : (
+                  otrStudents.map((s) => (
+                    <tr key={s._id} className="hover:bg-slate-50/70">
+                      <td className="py-3 px-4">
+                        <p className="font-bold text-slate-900">{s.name}</p>
+                        <p className="text-[11px] text-slate-500">{s.phone} • {s.email}</p>
+                      </td>
+                      <td className="py-3 px-4 font-mono text-[#0071BC] font-semibold">{s.otrNumber}</td>
+                      <td className="py-3 px-4">
+                        <p className="font-medium text-slate-800">{s.courseStream || '—'}</p>
+                        <p className="text-[11px] text-slate-500">{s.collegeName || '—'}</p>
+                      </td>
+                      <td className="py-3 px-4">
+                        <span className={`inline-flex rounded-full px-2 py-0.5 text-[11px] font-bold ${s.registrationFeeStatus === 'PAID' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>
+                          ₹{s.registrationFeeAmount} {s.registrationFeeStatus}
+                        </span>
+                      </td>
+                      <td className="py-3 px-4"><StatusBadge status={s.admissionStatus} /></td>
+                      <td className="py-3 px-4 text-right">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setAdmitModal(s);
+                            setAdmitForm({ courseId: '', batchId: '', manualCourseFee: '', admissionRemarks: '', paymentMode: 'UPI', initialAmount: '', transactionReference: '', busy: false });
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg bg-[#2E3192] hover:bg-[#0071BC] text-white px-3 py-1.5 text-xs font-semibold cursor-pointer"
+                        >
+                          <Plus className="w-3.5 h-3.5" /> Enroll & Collect Fee
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {admitModal && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setAdmitForm((p) => ({ ...p, busy: true }));
+              try {
+                const payload = {
+                  studentId: admitModal.studentId,
+                  otrProfileId: admitModal._id,
+                  courseId: admitForm.courseId,
+                  batchId: admitForm.batchId || null,
+                  manualCourseFee: Number(admitForm.manualCourseFee),
+                  admissionRemarks: admitForm.admissionRemarks,
+                  ...(Number(admitForm.initialAmount) > 0
+                    ? {
+                        initialPayment: {
+                          paymentMode: admitForm.paymentMode,
+                          amount: Number(admitForm.initialAmount),
+                          transactionReference: admitForm.transactionReference,
+                        },
+                      }
+                    : {}),
+                };
+                const res = await apiRequest('/fees/admissions', { method: 'POST', body: JSON.stringify(payload) });
+                setToast({ type: 'success', text: res.message || 'Student enrolled!' });
+                setAdmitModal(null);
+                loadEnrollments(1);
+              } catch (err) {
+                setToast({ type: 'error', text: err.message });
+                setAdmitForm((p) => ({ ...p, busy: false }));
+              }
+            }}
+            className="bg-white rounded-2xl max-w-lg w-full p-6 space-y-4 shadow-xl text-xs"
+          >
+            <h3 className="text-base font-bold text-[#2E3192]">Enroll & Collect Fee — {admitModal.name} ({admitModal.otrNumber})</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">Course *</label>
+                <select required value={admitForm.courseId} onChange={(e) => setAdmitForm((p) => ({ ...p, courseId: e.target.value }))} className="w-full px-3 py-2 border rounded-lg bg-white">
+                  <option value="">-- Select Course --</option>
+                  {courses.map((c) => <option key={c._id} value={c._id}>{c.title}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">Batch (Optional — WAITING_FOR_BATCH if empty)</label>
+                <select value={admitForm.batchId} onChange={(e) => setAdmitForm((p) => ({ ...p, batchId: e.target.value }))} className="w-full px-3 py-2 border rounded-lg bg-white">
+                  <option value="">-- Waiting for Batch --</option>
+                  {batches.map((b) => <option key={b._id} value={b._id}>{b.name} ({b.code})</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">Manual Course Fee (₹) *</label>
+                <input type="number" min={1} required value={admitForm.manualCourseFee} onChange={(e) => setAdmitForm((p) => ({ ...p, manualCourseFee: e.target.value }))} className="w-full px-3 py-2 border rounded-lg" placeholder="e.g. 12000" />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">Initial Payment (₹, Optional)</label>
+                <input type="number" min={0} value={admitForm.initialAmount} onChange={(e) => setAdmitForm((p) => ({ ...p, initialAmount: e.target.value }))} className="w-full px-3 py-2 border rounded-lg" placeholder="e.g. 5000" />
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">Payment Mode</label>
+                <select value={admitForm.paymentMode} onChange={(e) => setAdmitForm((p) => ({ ...p, paymentMode: e.target.value }))} className="w-full px-3 py-2 border rounded-lg bg-white">
+                  <option value="UPI">UPI</option>
+                  <option value="CASH">CASH</option>
+                  <option value="BANK_TRANSFER">BANK_TRANSFER</option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-semibold text-slate-600 mb-1">Transaction Reference</label>
+                <input type="text" value={admitForm.transactionReference} onChange={(e) => setAdmitForm((p) => ({ ...p, transactionReference: e.target.value }))} className="w-full px-3 py-2 border rounded-lg" placeholder="UPI / Bank Ref" />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setAdmitModal(null)} className="px-4 py-2 rounded-lg border text-slate-700 font-semibold">Cancel</button>
+              <button type="submit" disabled={admitForm.busy} className="px-4 py-2 rounded-lg bg-[#2E3192] text-white font-semibold disabled:opacity-50">
+                {admitForm.busy ? 'Saving...' : 'Confirm Admission'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {tab === 'enrollments' ? (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
