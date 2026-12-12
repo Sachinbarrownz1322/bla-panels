@@ -26,6 +26,7 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
     title: '',
     durationMinutes: 30,
     passingPercentage: 60,
+    certificateTheme: 'original-bla-blue-gold',
     totalMarks: 20,
     startTime: '',
     endTime: '',
@@ -54,6 +55,7 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
     durationMinutes: 30,
     totalMarks: 20,
     passingPercentage: 60,
+    certificateTheme: 'original-bla-blue-gold',
     status: 'DRAFT',
     description: '',
     negativeAllowed: false,
@@ -92,6 +94,10 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
 
   // Submissions modal
   const [submissionsModal, setSubmissionsModal] = useState(null);
+  const [subSearch, setSubSearch] = useState('');
+  const [subResultFilter, setSubResultFilter] = useState('ALL');
+  const [subAttemptFilter, setSubAttemptFilter] = useState('ALL');
+  const [subSort, setSubSort] = useState('TIME_DESC');
   const [shareModal, setShareModal] = useState(null);
   const [availabilityConfirm, setAvailabilityConfirm] = useState(null);
 
@@ -136,6 +142,7 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
           durationMinutes: Number(form.durationMinutes),
           totalMarks: Number(form.totalMarks),
           passingPercentage: Number(form.passingPercentage),
+          certificateTheme: form.certificateTheme || 'original-bla-blue-gold',
           status: form.status,
           description: form.description,
           negativeMarking: {
@@ -156,6 +163,7 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
         durationMinutes: 30,
         totalMarks: 20,
         passingPercentage: 60,
+    certificateTheme: 'original-bla-blue-gold',
         status: 'DRAFT',
         description: '',
         negativeAllowed: false,
@@ -366,6 +374,8 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
 
   return (
     <div className="p-6 space-y-6">
+      {!submissionsModal && (
+      <>
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-xl font-bold text-[#2E3192]">Assessment & Examination Engine</h1>
@@ -406,6 +416,39 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
             <span>New Assessment</span>
           </button>
         </div>
+      </div>
+
+      {/* Sub-Navbar */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 pb-3">
+        {[
+          { id: 'ALL', label: `All Assessments (${assessments.length})` },
+          { id: 'LIVE', label: `Live Exams (${assessments.filter((a) => a.status === 'LIVE').length})` },
+          { id: 'DRAFT', label: `Drafts (${assessments.filter((a) => a.status === 'DRAFT').length})` },
+          { id: 'COMPLETED', label: `Completed (${assessments.filter((a) => a.status === 'COMPLETED').length})` },
+        ].map((tab) => {
+          const active = statusFilter === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setStatusFilter(tab.id)}
+              className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition cursor-pointer ${
+                active
+                  ? 'bg-[#2E3192] text-white shadow-xs'
+                  : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+        <button
+          type="button"
+          onClick={() => setCreateOpen(true)}
+          className="ml-auto inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer"
+        >
+          <Plus className="w-3.5 h-3.5" /> Create Assessment
+        </button>
       </div>
 
       {/* Search & Status Filter */}
@@ -554,6 +597,7 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
                                 title: a.title || '',
                                 durationMinutes: a.durationMinutes || 30,
                                 passingPercentage: a.passingPercentage || 60,
+                                certificateTheme: a.certificateTheme || 'original-bla-blue-gold',
                                 totalMarks: a.totalMarks || 20,
                                 startTime: a.startTime ? new Date(a.startTime).toISOString().slice(0, 16) : '',
                                 endTime: a.endTime ? new Date(a.endTime).toISOString().slice(0, 16) : '',
@@ -1415,73 +1459,258 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
           </div>
         </div>
       )}
+      </>
+      )}
 
-      {/* Submissions Modal */}
-      {submissionsModal && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-4xl w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b pb-3">
+      {/* Full-Screen Submissions & Results View */}
+      {submissionsModal && (() => {
+        const rawList = submissionsModal.submissions || [];
+        const q = subSearch.trim().toLowerCase();
+        const filteredSubmissions = rawList
+          .filter((s) => {
+            if (q) {
+              const hay = [
+                s.student?.name,
+                s.otrProfile?.fullName,
+                s.student?.phone,
+                s.student?.email,
+                s.college,
+                s.course,
+              ]
+                .filter(Boolean)
+                .join(' ')
+                .toLowerCase();
+              if (!hay.includes(q)) return false;
+            }
+            const passed = Boolean(s.isPassed || s.passed);
+            if (subResultFilter === 'PASS' && !passed) return false;
+            if (subResultFilter === 'FAIL' && passed) return false;
+            const restarts = Number(s.restartCount || 0);
+            if (subAttemptFilter === 'ONE' && restarts !== 0) return false;
+            if (subAttemptFilter === 'TWO' && restarts !== 1) return false;
+            if (subAttemptFilter === 'THREE_PLUS' && restarts < 2) return false;
+            return true;
+          })
+          .sort((a, b) => {
+            if (subSort === 'SCORE_DESC') return Number(b.scoreObtained ?? 0) - Number(a.scoreObtained ?? 0);
+            if (subSort === 'SCORE_ASC') return Number(a.scoreObtained ?? 0) - Number(b.scoreObtained ?? 0);
+            if (subSort === 'NAME_ASC') {
+              return String(a.student?.name || '').localeCompare(String(b.student?.name || ''));
+            }
+            if (subSort === 'NAME_DESC') {
+              return String(b.student?.name || '').localeCompare(String(a.student?.name || ''));
+            }
+            const tA = new Date(a.submittedAt || a.createdAt || 0).getTime();
+            const tB = new Date(b.submittedAt || b.createdAt || 0).getTime();
+            return subSort === 'TIME_ASC' ? tA - tB : tB - tA;
+          });
+
+        return (
+        <div className="w-full">
+          <div className="w-full space-y-5">
+            <div className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-6 flex flex-wrap items-center justify-between gap-4 shadow-xs">
               <div>
-                <h2 className="text-base font-bold text-[#2E3192]">
-                  Submissions — {submissionsModal.assessment?.title}
+                <h2 className="text-xl font-extrabold text-[#2E3192]">
+                  Results & Submissions — {submissionsModal.assessment?.title}
                 </h2>
-                <p className="text-xs text-slate-500">
-                  Total Submissions: {submissionsModal.submissions?.length || 0}
+                <p className="text-xs text-slate-500 mt-1">
+                  Code: <span className="font-mono font-bold text-slate-700">{submissionsModal.assessment?.code}</span> • Showing{' '}
+                  <span className="font-bold text-slate-800">{filteredSubmissions.length}</span> of{' '}
+                  <span className="font-bold text-slate-800">{rawList.length}</span> Submissions
                 </p>
               </div>
-              <button onClick={() => setSubmissionsModal(null)} className="text-slate-400 hover:text-slate-600">
-                <X className="w-5 h-5" />
-              </button>
+              <div className="flex items-center gap-3">
+                {filteredSubmissions.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const rows = filteredSubmissions;
+                      const headers = [
+                        'S.No',
+                        'Student Name',
+                        'Mobile',
+                        'Email',
+                        'College',
+                        'Current Year',
+                        'Course',
+                        'Score',
+                        'Percentage',
+                        'Result',
+                        'Restarts',
+                        'Proctor Flags',
+                        'Submitted At',
+                      ];
+                      const escapeCsv = (val) => {
+                        const s = String(val ?? '');
+                        const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+                        return `"${safe.replace(/"/g, '""')}"`;
+                      };
+                      const csvLines = [
+                        headers.map(escapeCsv).join(','),
+                        ...rows.map((s, idx) => {
+                          const passed = s.isPassed || s.passed;
+                          const flagsText = Array.isArray(s.proctorFlags) && s.proctorFlags.length > 0
+                            ? s.proctorFlags.map((f) => f.type || f.reason).join(' | ')
+                            : `Tabs: ${s.proctoringFlags?.tabSwitchCount || 0} | FS Exit: ${s.proctoringFlags?.fullScreenExits || 0}`;
+                          return [
+                            idx + 1,
+                            s.student?.name || s.otrProfile?.fullName || '',
+                            s.student?.phone || '',
+                            s.student?.email || '',
+                            s.college || s.otrProfile?.otrNumber || '',
+                            s.currentYear || '',
+                            s.course || '',
+                            s.scoreObtained ?? 0,
+                            `${s.percentage ?? 0}%`,
+                            s.status === 'IN_PROGRESS' ? 'IN_PROGRESS' : passed ? 'PASS' : 'FAIL',
+                            s.restartCount || 0,
+                            flagsText,
+                            s.submittedAt || s.createdAt ? new Date(s.submittedAt || s.createdAt).toLocaleString('en-IN') : '',
+                          ].map(escapeCsv).join(',');
+                        }),
+                      ];
+                      const blob = new Blob([csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+                      const url = URL.createObjectURL(blob);
+                      const link = document.createElement('a');
+                      link.href = url;
+                      link.download = `${submissionsModal.assessment?.code || 'assessment'}-results.csv`;
+                      link.click();
+                      URL.revokeObjectURL(url);
+                    }}
+                    className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2.5 text-xs font-bold transition cursor-pointer"
+                  >
+                    Export CSV (Excel)
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setSubmissionsModal(null)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 px-4 py-2.5 text-xs font-bold transition cursor-pointer"
+                >
+                  ← Back to Assessments
+                </button>
+              </div>
             </div>
 
-            {submissionsModal.submissions?.length === 0 ? (
-              <p className="text-xs text-slate-500 py-6 text-center">No student attempts recorded yet.</p>
+            <div className="bg-white rounded-2xl border border-slate-200 p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 shadow-xs">
+              <input
+                type="text"
+                value={subSearch}
+                onChange={(e) => setSubSearch(e.target.value)}
+                placeholder="Search name, mobile, email, college..."
+                className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs focus:border-[#0071BC] focus:outline-none"
+              />
+              <select
+                value={subResultFilter}
+                onChange={(e) => setSubResultFilter(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white focus:border-[#0071BC] focus:outline-none"
+              >
+                <option value="ALL">All Results (Pass & Fail)</option>
+                <option value="PASS">PASS Only</option>
+                <option value="FAIL">FAIL Only</option>
+              </select>
+              <select
+                value={subAttemptFilter}
+                onChange={(e) => setSubAttemptFilter(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white focus:border-[#0071BC] focus:outline-none"
+              >
+                <option value="ALL">All Attempts</option>
+                <option value="ONE">1st Attempt (0 Restarts)</option>
+                <option value="TWO">2 Attempts (1 Restart)</option>
+                <option value="THREE_PLUS">3+ Attempts (2+ Restarts)</option>
+              </select>
+              <select
+                value={subSort}
+                onChange={(e) => setSubSort(e.target.value)}
+                className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs bg-white focus:border-[#0071BC] focus:outline-none"
+              >
+                <option value="TIME_DESC">Time: Latest First</option>
+                <option value="TIME_ASC">Time: Earliest First</option>
+                <option value="SCORE_DESC">Marks: High to Low</option>
+                <option value="SCORE_ASC">Marks: Low to High</option>
+                <option value="NAME_ASC">Name: A to Z</option>
+                <option value="NAME_DESC">Name: Z to A</option>
+              </select>
+            </div>
+
+            {filteredSubmissions.length === 0 ? (
+              <div className="bg-white rounded-2xl border border-slate-200 p-12 text-center">
+                <p className="text-sm font-medium text-slate-500">No matching student attempts found.</p>
+              </div>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs text-left">
-                  <thead className="bg-slate-50 text-slate-600 border-b">
-                    <tr>
-                      <th className="py-2.5 px-3">Student</th>
-                      <th className="py-2.5 px-3">OTR No</th>
-                      <th className="py-2.5 px-3">Status</th>
-                      <th className="py-2.5 px-3">Score</th>
-                      <th className="py-2.5 px-3">Result</th>
-                      <th className="py-2.5 px-3">Proctor Flags</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y">
-                    {submissionsModal.submissions.map((s) => (
-                      <tr key={s._id}>
-                        <td className="py-2.5 px-3 font-semibold">{s.student?.name}</td>
-                        <td className="py-2.5 px-3 font-mono text-[#0071BC]">{s.otrProfile?.otrNumber}</td>
-                        <td className="py-2.5 px-3">{s.status}</td>
-                        <td className="py-2.5 px-3 font-bold">
-                          {s.scoreObtained} ({s.percentage}%)
-                        </td>
-                        <td className="py-2.5 px-3">
-                          {s.status === 'IN_PROGRESS' ? (
-                            <span className="text-amber-600 inline-flex items-center gap-1">
-                              <Clock className="w-3.5 h-3.5" /> In Progress
-                            </span>
-                          ) : s.isPassed ? (
-                            <span className="text-emerald-700 font-bold inline-flex items-center gap-1">
-                              <CheckCircle2 className="w-3.5 h-3.5" /> PASS
-                            </span>
-                          ) : (
-                            <span className="text-rose-600 font-bold inline-flex items-center gap-1">
-                              <AlertTriangle className="w-3.5 h-3.5" /> FAIL
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-2.5 px-3 text-slate-600">
-                          Tabs: {s.proctoringFlags?.tabSwitchCount || 0} | FS Exit: {s.proctoringFlags?.fullScreenExits || 0}
-                        </td>
+              <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs text-left">
+                    <thead className="bg-slate-100 text-slate-700 border-b border-slate-200 uppercase text-[11px]">
+                      <tr>
+                        <th className="py-3 px-4">#</th>
+                        <th className="py-3 px-4">Student Name</th>
+                        <th className="py-3 px-4">Mobile</th>
+                        <th className="py-3 px-4">Email</th>
+                        <th className="py-3 px-4">College</th>
+                        <th className="py-3 px-4">Year</th>
+                        <th className="py-3 px-4">Course</th>
+                        <th className="py-3 px-4">Score</th>
+                        <th className="py-3 px-4">Result</th>
+                        <th className="py-3 px-4">Proctoring / Restarts</th>
+                        <th className="py-3 px-4">Submitted At</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filteredSubmissions.map((s, idx) => {
+                        const passed = s.isPassed || s.passed;
+                        const flagCount = Array.isArray(s.proctorFlags) ? s.proctorFlags.length : 0;
+                        return (
+                          <tr key={s._id} className="hover:bg-slate-50/70">
+                            <td className="py-3 px-4 text-slate-500 font-medium">{idx + 1}</td>
+                            <td className="py-3 px-4 font-bold text-slate-900">{s.student?.name || s.otrProfile?.fullName || '—'}</td>
+                            <td className="py-3 px-4 font-mono text-slate-700">{s.student?.phone || '—'}</td>
+                            <td className="py-3 px-4 text-slate-600">{s.student?.email || '—'}</td>
+                            <td className="py-3 px-4 text-[#0071BC] font-medium">{s.college || s.otrProfile?.otrNumber || '—'}</td>
+                            <td className="py-3 px-4 text-slate-700">{s.currentYear || '—'}</td>
+                            <td className="py-3 px-4 text-slate-700">{s.course || '—'}</td>
+                            <td className="py-3 px-4 font-bold text-slate-900">
+                              {s.scoreObtained ?? 0} ({s.percentage ?? 0}%)
+                            </td>
+                            <td className="py-3 px-4">
+                              {s.status === 'IN_PROGRESS' ? (
+                                <span className="text-amber-600 inline-flex items-center gap-1 font-semibold">
+                                  <Clock className="w-3.5 h-3.5" /> In Progress
+                                </span>
+                              ) : passed ? (
+                                <span className="text-emerald-700 font-bold inline-flex items-center gap-1">
+                                  <CheckCircle2 className="w-3.5 h-3.5" /> PASS
+                                </span>
+                              ) : (
+                                <span className="text-rose-600 font-bold inline-flex items-center gap-1">
+                                  <AlertTriangle className="w-3.5 h-3.5" /> FAIL
+                                </span>
+                              )}
+                            </td>
+                            <td className="py-3 px-4 text-slate-600">
+                              {flagCount > 0 || (s.restartCount || 0) > 0 ? (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 border border-rose-200 px-2.5 py-0.5 text-[11px] font-semibold text-rose-700">
+                                  Restarts: {s.restartCount || 0} • Flags: {flagCount}
+                                </span>
+                              ) : (
+                                <span className="text-emerald-700 font-medium">Clean</span>
+                              )}
+                            </td>
+                            <td className="py-3 px-4 text-slate-500 whitespace-nowrap">
+                              {s.submittedAt || s.createdAt ? new Date(s.submittedAt || s.createdAt).toLocaleString('en-IN') : '—'}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
+          </div>
+        </div>
+        );
+      })()}
 
             {shareModal && (
               <div className="fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
@@ -1523,10 +1752,6 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
                 </div>
               </div>
             )}
-
-          </div>
-        </div>
-      )}
 
       {shareModal && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">

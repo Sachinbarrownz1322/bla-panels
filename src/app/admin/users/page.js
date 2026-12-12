@@ -11,7 +11,26 @@ export default function AdminUsersPage() {
   const [maxAdmins, setMaxAdmins] = useState(2);
   const [roleFilter, setRoleFilter] = useState('ALL');
 
-  const [form, setForm] = useState({ name: '', email: '', phone: '', password: '', roleName: 'TRAINER', employeeId: '', department: '' });
+  const [form, setForm] = useState({
+    name: '',
+    email: '',
+    phone: '',
+    password: '',
+    roleName: 'TRAINER',
+    employeeId: '',
+    department: '',
+    paymentMode: 'UPI',
+    feeType: 'REGISTRATION',
+    paymentAmount: '',
+    transactionId: '',
+    paymentScreenshot: '',
+    fatherName: '',
+    college: '',
+    passingYear: '',
+    qualification: '',
+    program: '',
+    trainingMode: 'CLASSROOM',
+  });
   const [otp, setOtp] = useState('');
   const [otpSent, setOtpSent] = useState(false);
   const [emailVerified, setEmailVerified] = useState(false);
@@ -111,9 +130,19 @@ export default function AdminUsersPage() {
 
   const handleCreate = async (e) => {
     e.preventDefault();
-    if (!emailVerified) {
+    if (form.roleName !== 'STUDENT' && !emailVerified) {
       setError('Please verify the email via OTP before creating the account.');
       return;
+    }
+    if (form.roleName === 'STUDENT') {
+      if (!form.paymentAmount || Number(form.paymentAmount) <= 0) {
+        setError('Please enter a valid Fee Amount Paid (> 0).');
+        return;
+      }
+      if (!form.transactionId?.trim() && !form.paymentScreenshot) {
+        setError('Please provide either a Transaction ID or upload a Payment Screenshot.');
+        return;
+      }
     }
     setError('');
     setMsg('');
@@ -123,7 +152,29 @@ export default function AdminUsersPage() {
         body: JSON.stringify(form),
       });
       setMsg(res.message);
-      setForm({ name: '', email: '', phone: '', password: '', roleName: 'TRAINER' });
+      if (form.roleName === 'STUDENT' && res.user) {
+        downloadReceiptImage(res.user);
+      }
+      setForm({
+        name: '',
+        email: '',
+        phone: '',
+        password: '',
+        roleName: 'TRAINER',
+        employeeId: '',
+        department: '',
+        paymentMode: 'UPI',
+        feeType: 'REGISTRATION',
+        paymentAmount: '',
+        transactionId: '',
+        paymentScreenshot: '',
+        fatherName: '',
+        college: '',
+        passingYear: '',
+        qualification: '',
+        program: '',
+        trainingMode: 'CLASSROOM',
+      });
       setOtp('');
       setOtpSent(false);
       setEmailVerified(false);
@@ -143,6 +194,147 @@ export default function AdminUsersPage() {
     } catch (err) {
       setError(err.message);
     }
+  };
+
+  const downloadReceiptImage = (u) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1200;
+    canvas.height = 820;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const mp = u.manualPayment || {};
+    const sd = u.studentDetails || {};
+    const isFullPaid = mp.paymentStatus === 'FULL_PAID' || mp.feeType === 'FULL_COURSE';
+    const stampColor = isFullPaid ? '#1D4ED8' : '#15803D';
+    const stampText = isFullPaid ? 'FULL PAID' : 'PAID';
+    const amt = Number(mp.amount || 0);
+    const issuedDate = mp.recordedAt ? new Date(mp.recordedAt).toLocaleDateString('en-IN') : new Date().toLocaleDateString('en-IN');
+
+    // Background
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, 1200, 820);
+    ctx.strokeStyle = '#1E293B';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(20, 20, 1160, 780);
+
+    // Header
+    ctx.fillStyle = '#0F172A';
+    ctx.font = 'bold 20px Arial, sans-serif';
+    ctx.fillText(`Fee Payment Receipt (${isFullPaid ? 'Full Paid' : 'Paid'})`, 48, 60);
+    ctx.font = '16px Arial, sans-serif';
+    ctx.fillText(`Date : ${issuedDate}`, 48, 86);
+    ctx.fillText(`Receipt No. : ${mp.receiptNo || 'BLA-REC'}`, 48, 110);
+
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#2E3192';
+    ctx.font = 'bold 38px Arial, sans-serif';
+    ctx.fillText('BARROWNZ LEARNING ACADEMY', 600, 72);
+    ctx.fillStyle = '#475569';
+    ctx.font = '14px Arial, sans-serif';
+    ctx.fillText('2/90, Vastu Khand Gomti Nagar, Lucknow, Uttar Pradesh 226010', 600, 100);
+    ctx.fillText('support@barrownz.com | +91 9076760009 | www.barrownzlearning.com', 600, 122);
+
+    ctx.strokeStyle = '#CBD5E1';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(48, 145);
+    ctx.lineTo(1152, 145);
+    ctx.stroke();
+
+    // Details Rows
+    ctx.textAlign = 'left';
+    const drawRow = (label, value, y, x = 48, width = 1104) => {
+      ctx.fillStyle = '#334155';
+      ctx.font = 'bold 17px Arial, sans-serif';
+      ctx.fillText(label, x, y);
+      ctx.fillStyle = '#0F172A';
+      ctx.font = '17px Arial, sans-serif';
+      ctx.fillText(String(value || '—'), x + 170, y);
+      ctx.strokeStyle = '#94A3B8';
+      ctx.beginPath();
+      ctx.moveTo(x + 165, y + 6);
+      ctx.lineTo(x + width, y + 6);
+      ctx.stroke();
+    };
+
+    drawRow('Name:', u.name, 195);
+    drawRow('College:', sd.college || '—', 245);
+    drawRow('Course:', sd.qualification || '—', 295, 48, 680);
+    drawRow('Academic Year:', sd.passingYear || '—', 295, 760, 392);
+    drawRow('Registered For:', sd.program || 'Training Program', 345, 48, 680);
+    drawRow('OTR / Enroll No:', sd.otrNumber || '—', 345, 760, 392);
+
+    const mode = String(mp.paymentMode || 'UPI').toUpperCase();
+    const isCash = mode === 'CASH';
+    const isCheque = mode === 'CHEQUE';
+    const isOnline = !isCash && !isCheque;
+    ctx.fillStyle = '#334155';
+    ctx.font = 'bold 17px Arial, sans-serif';
+    ctx.fillText('Payment Mode:', 48, 405);
+    ctx.font = '17px Arial, sans-serif';
+    ctx.fillText(`${isCash ? '☑' : '☐'} Cash     ${isOnline ? '☑' : '☐'} Online (${mode})     ${isCheque ? '☑' : '☐'} Cheque`, 220, 405);
+
+    drawRow('Transaction ID:', mp.transactionId || 'Offline / Recorded by Admin', 455);
+    ctx.fillStyle = '#334155';
+    ctx.font = 'bold 17px Arial, sans-serif';
+    ctx.fillText('Includes:', 48, 510);
+    ctx.font = '17px Arial, sans-serif';
+    ctx.fillText(`${mp.feeType === 'FULL_COURSE' ? '☑' : '☐'} Full Course Fee     ${mp.feeType !== 'FULL_COURSE' ? '☑' : '☐'} Registration / Installment Fee`, 220, 510);
+
+    // Amount Box
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(48, 555, 260, 56);
+    ctx.fillStyle = '#0F172A';
+    ctx.font = 'bold 24px Arial, sans-serif';
+    ctx.fillText(`₹ ${amt.toLocaleString('en-IN')}/-`, 72, 592);
+
+    ctx.font = 'bold 20px Arial, sans-serif';
+    ctx.fillStyle = '#334155';
+    ctx.fillText('Payment Status :', 345, 590);
+    ctx.fillStyle = stampColor;
+    ctx.fillText(stampText, 520, 590);
+
+    // Circular Stamp (Green PAID or Blue FULL PAID)
+    ctx.save();
+    ctx.translate(760, 585);
+    ctx.rotate(-0.18);
+    ctx.strokeStyle = stampColor;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(0, 0, 54, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 46, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = stampColor;
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 18px Arial, sans-serif';
+    ctx.fillText(stampText, 0, 6);
+    ctx.font = 'bold 10px Arial, sans-serif';
+    ctx.fillText('BARROWNZ ACADEMY', 0, -22);
+    ctx.fillText('VERIFIED', 0, 28);
+    ctx.restore();
+
+    // Footer & Sign
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#475569';
+    ctx.font = 'italic 14px Arial, sans-serif';
+    ctx.fillText('Note: Submitted fee is not refundable or transferable.', 48, 665);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#0F172A';
+    ctx.font = 'bold 15px Arial, sans-serif';
+    ctx.fillText('Authorized Sign & Stamp', 1140, 745);
+    ctx.fillStyle = '#2E3192';
+    ctx.fillText('Barrownz Learning Academy', 1140, 720);
+
+    const link = document.createElement('a');
+    const safeName = String(u.name || 'student').trim().replace(/\s+/g, '-').toLowerCase();
+    link.download = `BLA-Receipt-${safeName}.png`;
+    link.href = canvas.toDataURL('image/png');
+    link.click();
   };
 
   const handleSaveEdit = async (e) => {
@@ -301,6 +493,7 @@ export default function AdminUsersPage() {
           >
             <option value="TRAINER">TRAINER</option>
             <option value="HR">HR (Human Resources)</option>
+            <option value="STUDENT">STUDENT (Direct + Fee)</option>
             {canCreateAdmin && <option value="ADMIN">ADMIN</option>}
           </select>
         </div>
@@ -340,6 +533,124 @@ export default function AdminUsersPage() {
               onChange={(e) => setForm({ ...form, department: e.target.value })}
               className="px-3 py-2.5 rounded-lg border border-slate-200"
             />
+          </div>
+        )}
+
+        {form.roleName === 'STUDENT' && (
+          <div className="rounded-xl border border-indigo-200 bg-indigo-50/30 p-4 space-y-3">
+            <p className="text-xs font-bold text-[#2E3192]">
+              Student Admission & OTR Details (Auto-generates OTR ID • Default Password = Mobile Number)
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <input
+                placeholder="Father's Name"
+                value={form.fatherName}
+                onChange={(e) => setForm({ ...form, fatherName: e.target.value })}
+                className="px-3 py-2.5 rounded-lg border border-slate-200 bg-white"
+              />
+              <input
+                placeholder="College / University *"
+                required
+                value={form.college}
+                onChange={(e) => setForm({ ...form, college: e.target.value })}
+                className="px-3 py-2.5 rounded-lg border border-slate-200 bg-white"
+              />
+              <input
+                placeholder="Passing / Academic Year (e.g. 2026)"
+                value={form.passingYear}
+                onChange={(e) => setForm({ ...form, passingYear: e.target.value })}
+                className="px-3 py-2.5 rounded-lg border border-slate-200 bg-white"
+              />
+              <input
+                placeholder="Qualification / Course (e.g. B.Tech CS)"
+                value={form.qualification}
+                onChange={(e) => setForm({ ...form, qualification: e.target.value })}
+                className="px-3 py-2.5 rounded-lg border border-slate-200 bg-white"
+              />
+              <select
+                value={form.program}
+                onChange={(e) => setForm({ ...form, program: e.target.value })}
+                className="px-3 py-2.5 rounded-lg border border-slate-200 bg-white"
+              >
+                <option value="">-- Select Training Stream --</option>
+                <option value="MERN Full Stack Web Development">MERN Full Stack Web Development</option>
+                <option value="Java Full Stack & Spring Boot">Java Full Stack & Spring Boot</option>
+                <option value="Python, Django & Machine Learning">Python, Django & Machine Learning</option>
+                <option value="ASP.NET Core & Enterprise C#">ASP.NET Core & Enterprise C#</option>
+                <option value="PHP & Laravel Development">PHP & Laravel Development</option>
+                <option value="Data Analytics (SQL, Power BI, Python)">Data Analytics (SQL, Power BI, Python)</option>
+                <option value="Digital Marketing & SEO">Digital Marketing & SEO</option>
+                <option value="Summer Industrial Internship (6 Weeks)">Summer Industrial Internship (6 Weeks)</option>
+                <option value="Winter Fast-Track Training">Winter Fast-Track Training</option>
+              </select>
+              <select
+                value={form.trainingMode}
+                onChange={(e) => setForm({ ...form, trainingMode: e.target.value })}
+                className="px-3 py-2.5 rounded-lg border border-slate-200 bg-white"
+              >
+                <option value="CLASSROOM">Classroom (Lucknow)</option>
+                <option value="HYBRID">Hybrid / Live Online</option>
+              </select>
+            </div>
+          </div>
+        )}
+
+        {form.roleName === 'STUDENT' && (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 space-y-3">
+            <p className="text-xs font-bold text-emerald-900">
+              Offline / Direct Fee Payment Details (Mandatory — No Online Payment Gateway)
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-5 gap-3">
+              <select
+                value={form.feeType}
+                onChange={(e) => setForm({ ...form, feeType: e.target.value })}
+                className="px-3 py-2.5 rounded-lg border border-slate-200 bg-white font-semibold"
+              >
+                <option value="REGISTRATION">Registration Fee (Green PAID Stamp)</option>
+                <option value="INSTALLMENT">Installment / Partial (Green PAID Stamp)</option>
+                <option value="FULL_COURSE">Full Course Fee (Blue FULL PAID Stamp)</option>
+              </select>
+              <select
+                value={form.paymentMode}
+                onChange={(e) => setForm({ ...form, paymentMode: e.target.value })}
+                className="px-3 py-2.5 rounded-lg border border-slate-200 bg-white"
+              >
+                <option value="UPI">UPI (GPay / PhonePe / Paytm)</option>
+                <option value="CASH">Cash</option>
+                <option value="BANK_TRANSFER">Bank Transfer (NEFT/IMPS)</option>
+              </select>
+              <input
+                type="number"
+                min={1}
+                required
+                placeholder="Amount Paid (₹) *"
+                value={form.paymentAmount}
+                onChange={(e) => setForm({ ...form, paymentAmount: e.target.value })}
+                className="px-3 py-2.5 rounded-lg border border-slate-200 bg-white"
+              />
+              <input
+                type="text"
+                placeholder="Transaction ID / Receipt No."
+                value={form.transactionId}
+                onChange={(e) => setForm({ ...form, transactionId: e.target.value })}
+                className="px-3 py-2.5 rounded-lg border border-slate-200 bg-white"
+              />
+              <input
+                type="file"
+                accept="image/*"
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (!file) return;
+                  const reader = new FileReader();
+                  reader.onload = () => setForm((prev) => ({ ...prev, paymentScreenshot: String(reader.result || '') }));
+                  reader.readAsDataURL(file);
+                }}
+                className="px-2 py-2 rounded-lg border border-slate-200 bg-white text-[11px]"
+              />
+            </div>
+            <p className="text-[11px] text-slate-500">
+              Provide Transaction ID / Receipt No. or upload Payment Screenshot (at least one is required).
+            </p>
           </div>
         )}
 

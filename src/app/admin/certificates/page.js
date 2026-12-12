@@ -365,7 +365,22 @@ export default function AdminCertificatesPage() {
         {[
           ['registered', 'Registered Students'], ['manual', 'Manual Student Entry'], ['templates', 'Certificate Templates'], ['history', 'Issued Certificates / History'],
         ].map(([key, label]) => <button key={key} type="button" onClick={() => setActiveTab(key)} className={`rounded-xl px-4 py-2 text-sm font-bold ${activeTab === key ? 'bg-[#2E3192] text-white' : 'bg-white text-slate-700'}`}>{label}</button>)}
-        <button type="button" onClick={toggleManualMode} className={`ml-auto rounded-xl px-4 py-2 text-xs font-bold ${settings?.manualStudentCertificateEnabled ? 'bg-emerald-100 text-emerald-800' : 'bg-slate-200 text-slate-700'}`}>Manual mode {settings?.manualStudentCertificateEnabled ? 'Enabled' : 'Disabled'} · toggle</button>
+        <button
+          type="button"
+          onClick={toggleManualMode}
+          className={`ml-auto inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-bold transition cursor-pointer shadow-xs ${
+            settings?.manualStudentCertificateEnabled
+              ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+              : 'bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200'
+          }`}
+        >
+          <span
+            className={`w-2 h-2 rounded-full ${
+              settings?.manualStudentCertificateEnabled ? 'bg-white' : 'bg-rose-500'
+            }`}
+          />
+          Manual Mode: {settings?.manualStudentCertificateEnabled ? 'Enabled' : 'Disabled'}
+        </button>
       </div>
 
       {/* Certificate Designer */}
@@ -673,33 +688,37 @@ export default function AdminCertificatesPage() {
                       </span>
                     )}
                   </td>
-                  <td className="py-3 px-4 text-right space-x-2">
-                    <button
-                      type="button"
-                      onClick={() => setPreviewCert(c)}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 text-[#2E3192] font-semibold cursor-pointer"
-                    >
-                      <Eye className="w-3.5 h-3.5" />
-                      Preview / PDF
-                    </button>
-                    <a
-                      href={`${WEBSITE_BASE_URL}/Home/VerifyCertificate?id=${encodeURIComponent(c.certificateId)}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-semibold"
-                    >
-                      <ExternalLink className="w-3.5 h-3.5" />
-                      Verify
-                    </a>
-                    <button
-                      type="button"
-                      onClick={() => handleRevokeToggle(c)}
-                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg font-semibold cursor-pointer ${
-                        c.isRevoked
-                          ? 'bg-emerald-50 text-emerald-700'
-                          : 'bg-rose-50 text-rose-700'
-                      }`}
-                    >
+                  <td className="py-3 px-4 text-right">
+                    <div className="inline-flex items-center justify-end gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setPreviewCert(c)}
+                        title="Preview & Download Certificate PDF"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2E3192] hover:bg-[#0071BC] text-white text-xs font-semibold transition shadow-xs cursor-pointer"
+                      >
+                        <Eye className="w-3.5 h-3.5" />
+                        View / PDF
+                      </button>
+                      <a
+                        href={`${WEBSITE_BASE_URL}/Home/VerifyCertificate?id=${encodeURIComponent(c.certificateId)}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        title="Open Public Verification Page"
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                        Verify
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => handleRevokeToggle(c)}
+                        title={c.isRevoked ? 'Restore Certificate Validity' : 'Revoke Certificate'}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer ${
+                          c.isRevoked
+                            ? 'border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-700'
+                            : 'border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-700'
+                        }`}
+                      >
                       {c.isRevoked ? (
                         <>
                           <RotateCcw className="w-3.5 h-3.5" /> Restore
@@ -710,6 +729,7 @@ export default function AdminCertificatesPage() {
                         </>
                       )}
                     </button>
+                    </div>
                   </td>
                 </tr>
               ))}
