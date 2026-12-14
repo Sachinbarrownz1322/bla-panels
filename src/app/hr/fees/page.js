@@ -315,7 +315,33 @@ export default function HrFeesPage() {
                         </span>
                       </td>
                       <td className="py-3 px-4"><StatusBadge status={s.admissionStatus} /></td>
-                      <td className="py-3 px-4 text-right">
+                      <td className="py-3 px-4 text-right space-x-2">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            const newFeeStr = window.prompt(`Enter custom Registration Fee (Default: ₹500, Current: ₹${s.registrationFeeAmount}) for ${s.name}:`, String(s.registrationFeeAmount || 500));
+                            if (newFeeStr === null) return;
+                            const reason = window.prompt('Enter mandatory reason for changing Registration Fee:');
+                            if (!reason || !reason.trim()) {
+                              setToast({ type: 'error', text: 'Reason is mandatory when changing registration fee.' });
+                              return;
+                            }
+                            try {
+                              const res = await apiRequest(`/fees/otr-students/${s._id}/registration-fee`, {
+                                method: 'PATCH',
+                                body: JSON.stringify({ newFee: Number(newFeeStr), reason }),
+                              });
+                              setToast({ type: 'success', text: res.message || 'Registration fee updated.' });
+                              const otrRes = await apiRequest('/fees/otr-students');
+                              setOtrStudents(otrRes.students || []);
+                            } catch (err) {
+                              setToast({ type: 'error', text: err.message });
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-2.5 py-1.5 text-xs font-semibold cursor-pointer"
+                        >
+                          Edit Reg Fee
+                        </button>
                         <button
                           type="button"
                           onClick={() => {
