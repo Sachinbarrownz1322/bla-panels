@@ -75,6 +75,18 @@ export default function AdminFeesPage() {
   const [regPayments, setRegPayments] = useState([]);
   const [otrStudents, setOtrStudents] = useState([]);
   const [batches, setBatches] = useState([]);
+  const [offers, setOffers] = useState([]);
+  const [offerForm, setOfferForm] = useState({
+    name: '',
+    description: '',
+    offerType: 'FLAT',
+    discountValue: '',
+    minPayableAmount: '0',
+    expiryDate: '',
+    maxUsage: '0',
+    allowStackingWithDiscount: false,
+    busy: false,
+  });
   const [admitModal, setAdmitModal] = useState(null);
   const [admitForm, setAdmitForm] = useState({
     courseId: '',
@@ -392,7 +404,111 @@ export default function AdminFeesPage() {
         >
           OTR / New Admissions ({otrStudents.length})
         </button>
+        <button
+          type="button"
+          onClick={() => {
+            setTab('offers');
+            apiRequest('/fees/offers').then((r) => setOffers(r.offers || [])).catch(() => {});
+          }}
+          className={`px-4 py-2 text-sm font-semibold ${tab === 'offers' ? 'border-b-2 border-[#2E3192] text-[#2E3192]' : 'text-slate-600'}`}
+        >
+          One-Time Offers ({offers.length})
+        </button>
       </div>
+
+      {tab === 'offers' && (
+        <div className="space-y-4">
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setOfferForm((p) => ({ ...p, busy: true }));
+              try {
+                const res = await apiRequest('/fees/offers', {
+                  method: 'POST',
+                  body: JSON.stringify({
+                    name: offerForm.name,
+                    description: offerForm.description,
+                    offerType: offerForm.offerType,
+                    discountValue: Number(offerForm.discountValue),
+                    minPayableAmount: Number(offerForm.minPayableAmount || 0),
+                    expiryDate: offerForm.expiryDate,
+                    maxUsage: Number(offerForm.maxUsage || 0),
+                    allowStackingWithDiscount: offerForm.allowStackingWithDiscount,
+                  }),
+                });
+                setToast({ type: 'success', text: res.message || 'Offer created!' });
+                setOfferForm({ name: '', description: '', offerType: 'FLAT', discountValue: '', minPayableAmount: '0', expiryDate: '', maxUsage: '0', allowStackingWithDiscount: false, busy: false });
+                const r = await apiRequest('/fees/offers');
+                setOffers(r.offers || []);
+              } catch (err) {
+                setToast({ type: 'error', text: err.message });
+                setOfferForm((p) => ({ ...p, busy: false }));
+              }
+            }}
+            className="bg-white rounded-xl border border-slate-200 p-4 space-y-3 text-xs"
+          >
+            <h3 className="text-sm font-bold text-[#2E3192]">Create One-Time Payment Offer</h3>
+            <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+              <input required placeholder="Offer Name *" value={offerForm.name} onChange={(e) => setOfferForm((p) => ({ ...p, name: e.target.value }))} className="px-3 py-2 border rounded-lg" />
+              <select value={offerForm.offerType} onChange={(e) => setOfferForm((p) => ({ ...p, offerType: e.target.value }))} className="px-3 py-2 border rounded-lg bg-white">
+                <option value="FLAT">Flat (₹)</option>
+                <option value="PERCENTAGE">Percentage (%)</option>
+              </select>
+              <input type="number" min={1} required placeholder="Discount Value *" value={offerForm.discountValue} onChange={(e) => setOfferForm((p) => ({ ...p, discountValue: e.target.value }))} className="px-3 py-2 border rounded-lg" />
+              <input type="number" min={0} placeholder="Min Payable (₹)" value={offerForm.minPayableAmount} onChange={(e) => setOfferForm((p) => ({ ...p, minPayableAmount: e.target.value }))} className="px-3 py-2 border rounded-lg" />
+              <input type="date" required value={offerForm.expiryDate} onChange={(e) => setOfferForm((p) => ({ ...p, expiryDate: e.target.value }))} className="px-3 py-2 border rounded-lg" />
+              <button type="submit" disabled={offerForm.busy} className="px-4 py-2 rounded-lg bg-[#2E3192] text-white font-bold disabled:opacity-50 cursor-pointer">
+                {offerForm.busy ? 'Saving...' : '+ Add Offer'}
+              </button>
+            </div>
+          </form>
+
+          <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+            <table className="w-full text-xs text-left">
+              <thead className="bg-slate-50 text-slate-600 border-b">
+                <tr>
+                  <th className="py-3 px-4">Offer Name</th>
+                  <th className="py-3 px-4">Discount</th>
+                  <th className="py-3 px-4">Min Payable</th>
+                  <th className="py-3 px-4">Expiry</th>
+                  <th className="py-3 px-4">Status</th>
+                  <th className="py-3 px-4 text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {offers.length === 0 ? (
+                  <tr><td colSpan={6} className="p-6 text-center text-slate-500">No one-time offers configured yet.</td></tr>
+                ) : (
+                  offers.map((o) => (
+                    <tr key={o._id}>
+                      <td className="py-3 px-4 font-bold text-slate-900">{o.name}</td>
+                      <td className="py-3 px-4 font-semibold text-emerald-700">
+                        {o.offerType === 'PERCENTAGE' ? `${o.discountValue}%` : formatINR(o.discountValue)}
+                      </td>
+                      <td className="py-3 px-4">{formatINR(o.minPayableAmount)}</td>
+                      <td className="py-3 px-4">{formatDate(o.expiryDate)}</td>
+                      <td className="py-3 px-4"><StatusBadge status={o.isActive ? 'ACTIVE' : 'CANCELLED'} /></td>
+                      <td className="py-3 px-4 text-right">
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await apiRequest(`/fees/offers/${o._id}/toggle`, { method: 'PATCH' });
+                            const r = await apiRequest('/fees/offers');
+                            setOffers(r.offers || []);
+                          }}
+                          className="px-3 py-1 rounded-lg border text-xs font-semibold hover:bg-slate-50 cursor-pointer"
+                        >
+                          {o.isActive ? 'Deactivate' : 'Activate'}
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
 
       {tab === 'otr' && (
         <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
@@ -489,7 +605,21 @@ export default function AdminFeesPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block font-semibold text-slate-600 mb-1">Course *</label>
-                <select required value={admitForm.courseId} onChange={(e) => setAdmitForm((p) => ({ ...p, courseId: e.target.value }))} className="w-full px-3 py-2 border rounded-lg bg-white">
+                <select
+                  required
+                  value={admitForm.courseId}
+                  onChange={(e) => {
+                    const cid = e.target.value;
+                    const found = courses.find((c) => String(c._id) === String(cid));
+                    const suggested = found?.fee || found?.baseFee || found?.price || '';
+                    setAdmitForm((p) => ({
+                      ...p,
+                      courseId: cid,
+                      manualCourseFee: suggested ? String(suggested) : p.manualCourseFee,
+                    }));
+                  }}
+                  className="w-full px-3 py-2 border rounded-lg bg-white"
+                >
                   <option value="">-- Select Course --</option>
                   {courses.map((c) => <option key={c._id} value={c._id}>{c.title}</option>)}
                 </select>

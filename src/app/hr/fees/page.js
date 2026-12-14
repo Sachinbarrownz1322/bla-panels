@@ -375,7 +375,21 @@ export default function HrFeesPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block font-semibold text-slate-600 mb-1">Course *</label>
-                <select required value={admitForm.courseId} onChange={(e) => setAdmitForm((p) => ({ ...p, courseId: e.target.value }))} className="w-full px-3 py-2 border rounded-lg bg-white">
+                <select
+                  required
+                  value={admitForm.courseId}
+                  onChange={(e) => {
+                    const cid = e.target.value;
+                    const found = courses.find((c) => String(c._id) === String(cid));
+                    const suggested = found?.fee || found?.baseFee || found?.price || '';
+                    setAdmitForm((p) => ({
+                      ...p,
+                      courseId: cid,
+                      manualCourseFee: suggested ? String(suggested) : p.manualCourseFee,
+                    }));
+                  }}
+                  className="w-full px-3 py-2 border rounded-lg bg-white"
+                >
                   <option value="">-- Select Course --</option>
                   {courses.map((c) => <option key={c._id} value={c._id}>{c.title}</option>)}
                 </select>
