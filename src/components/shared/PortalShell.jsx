@@ -41,6 +41,15 @@ export default function PortalShell({
       ? 'student'
       : 'portal';
 
+  const clearLocalAuth = () => {
+    try {
+      window.localStorage.removeItem('bla_auth_token');
+      window.localStorage.removeItem('bla_active_session');
+    } catch {
+      // ignore storage errors
+    }
+  };
+
   const checkSession = async () => {
     setChecking(true);
     setAuthError('');
@@ -56,7 +65,8 @@ export default function PortalShell({
       loadNotifications();
     } catch (error) {
       if (error.status === 401) {
-        window.location.href = `${WEBSITE_BASE_URL}/login?mode=${loginMode}&logged_out=1`;
+        clearLocalAuth();
+        window.location.replace(`${WEBSITE_BASE_URL}/login?mode=${loginMode}&logged_out=1`);
         return;
       }
       setAuthError(error.message || 'Unable to verify your session. Please try again.');
@@ -81,7 +91,8 @@ export default function PortalShell({
       .catch((error) => {
         if (!active) return;
         if (error.status === 401) {
-          window.location.href = `${WEBSITE_BASE_URL}/login?mode=${loginMode}`;
+          clearLocalAuth();
+          window.location.replace(`${WEBSITE_BASE_URL}/login?mode=${loginMode}`);
           return;
         }
         setAuthError(error.message || 'Unable to verify your session. Please try again.');
@@ -101,15 +112,18 @@ export default function PortalShell({
   }, []);
 
   const handleLogout = async () => {
+    if (toastMsg === 'Signed out successfully! Redirecting to login...') return;
     setLogoutConfirmOpen(false);
     setToastMsg('Signed out successfully! Redirecting to login...');
+    clearLocalAuth();
+    setUser(null);
     try {
       await apiRequest('/auth/logout', { method: 'POST' });
     } catch {
       // ignore
     }
     setTimeout(() => {
-      window.location.href = `${WEBSITE_BASE_URL}/login?mode=${loginMode}&logged_out=1`;
+      window.location.replace(`${WEBSITE_BASE_URL}/login?mode=${loginMode}&logged_out=1`);
     }, 900);
   };
 
