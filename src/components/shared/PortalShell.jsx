@@ -36,6 +36,11 @@ export default function PortalShell({
       .catch(() => { });
   };
 
+  const loginMode =
+    Array.isArray(allowedRoles) && allowedRoles.length === 1 && allowedRoles[0] === 'STUDENT'
+      ? 'student'
+      : 'portal';
+
   const checkSession = async () => {
     setChecking(true);
     setAuthError('');
@@ -43,7 +48,7 @@ export default function PortalShell({
       const res = await apiRequest('/auth/me');
       const u = res.user;
       if (allowedRoles && !allowedRoles.includes(u.roleName)) {
-        window.location.href = `${WEBSITE_BASE_URL}/login`;
+        window.location.href = `${WEBSITE_BASE_URL}/login?mode=${loginMode}`;
         return;
       }
       setUser(u);
@@ -51,7 +56,7 @@ export default function PortalShell({
       loadNotifications();
     } catch (error) {
       if (error.status === 401) {
-        window.location.href = `${WEBSITE_BASE_URL}/login?logged_out=1`;
+        window.location.href = `${WEBSITE_BASE_URL}/login?mode=${loginMode}&logged_out=1`;
         return;
       }
       setAuthError(error.message || 'Unable to verify your session. Please try again.');
@@ -66,7 +71,7 @@ export default function PortalShell({
         if (!active) return;
         const u = res.user;
         if (allowedRoles && !allowedRoles.includes(u.roleName)) {
-          window.location.href = `${WEBSITE_BASE_URL}/login`;
+          window.location.href = `${WEBSITE_BASE_URL}/login?mode=${loginMode}`;
           return;
         }
         setUser(u);
@@ -76,7 +81,7 @@ export default function PortalShell({
       .catch((error) => {
         if (!active) return;
         if (error.status === 401) {
-          window.location.href = `${WEBSITE_BASE_URL}/login`;
+          window.location.href = `${WEBSITE_BASE_URL}/login?mode=${loginMode}`;
           return;
         }
         setAuthError(error.message || 'Unable to verify your session. Please try again.');
@@ -104,7 +109,7 @@ export default function PortalShell({
       // ignore
     }
     setTimeout(() => {
-      window.location.href = `${WEBSITE_BASE_URL}/login?logged_out=1`;
+      window.location.href = `${WEBSITE_BASE_URL}/login?mode=${loginMode}&logged_out=1`;
     }, 900);
   };
 
