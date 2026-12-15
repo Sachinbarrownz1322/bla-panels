@@ -508,7 +508,7 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
             <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-2">
               <HelpCircle className="w-8 h-8 text-slate-300 mx-auto" />
               <p className="text-sm font-semibold text-slate-700">No assessments found</p>
-              <p className="text-xs text-slate-500">Click "New Assessment" or adjust your filters.</p>
+              <p className="text-xs text-slate-500">Click &quot;New Assessment&quot; or adjust your filters.</p>
             </div>
           );
         }

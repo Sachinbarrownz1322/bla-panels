@@ -420,7 +420,7 @@ export default function CmsModuleEditorPage() {
         </div>
       ) : items.length === 0 ? (
         <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-xs text-slate-500">
-          No CMS items found in this module yet. Click "Add New Item" to create one.
+          No CMS items found in this module yet. Click &quot;Add New Item&quot; to create one.
         </div>
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">

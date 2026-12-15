@@ -101,7 +101,7 @@ export default function PortalShell({
     return () => {
       active = false;
     };
-  }, [allowedRoles]);
+  }, [allowedRoles, loginMode]);
 
   useEffect(() => {
     const updateAccountSummary = (event) => {
