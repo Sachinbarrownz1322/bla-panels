@@ -252,11 +252,12 @@ export default function AdminPaymentHistoryPage() {
                 <th className="px-4 py-3">Ref</th>
                 <th className="px-4 py-3">Amount</th>
                 <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3 text-right">Receipt</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {filteredTx.length === 0 ? (
-                <tr><td colSpan={7} className="px-4 py-8 text-center text-slate-500">No payment transactions match the current filter.</td></tr>
+                <tr><td colSpan={8} className="px-4 py-8 text-center text-slate-500">No payment transactions match the current filter.</td></tr>
               ) : (
                 filteredTx.map((t) => (
                   <tr key={t._id} className="hover:bg-slate-50">
@@ -267,6 +268,46 @@ export default function AdminPaymentHistoryPage() {
                     <td className="px-4 py-3 font-mono text-xs text-slate-500">{t.transactionRef || '—'}</td>
                     <td className="px-4 py-3 font-semibold text-emerald-700">{formatINR(t.amountPaid)}</td>
                     <td className="px-4 py-3 text-xs font-semibold">{t.status}</td>
+                    <td className="px-4 py-3 text-right">
+                      {t.status === 'PAID' && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              const res = await apiRequest(`/fees/receipt/${t._id}`);
+                              const r = res?.receipt;
+                              if (!r) return;
+                              const win = window.open('', '_blank', 'width=700,height=600');
+                              if (win) {
+                                win.document.write(`
+                                  <html><head><title>Fee Receipt ${r.receiptNumber || t.transactionRef}</title>
+                                  <style>body{font-family:Arial,sans-serif;padding:32px;color:#1e293b}h1{color:#2E3192;margin-bottom:4px}table{width:100%;border-collapse:collapse;margin-top:20px}td{padding:10px;border-bottom:1px solid #e2e8f0}</style>
+                                  </head><body>
+                                  <h1>Barrownz Learning Academy</h1><p>Official Fee Payment Receipt</p><hr/>
+                                  <table>
+                                    <tr><td><strong>Receipt No</strong></td><td>${r.receiptNumber || t.transactionRef || ''}</td></tr>
+                                    <tr><td><strong>Student</strong></td><td>${r.studentName || t.student?.name || ''}</td></tr>
+                                    <tr><td><strong>Course</strong></td><td>${r.courseTitle || t.enrollmentFee?.courseTitle || 'Registration / OTR'}</td></tr>
+                                    <tr><td><strong>Amount Paid</strong></td><td>₹${Number(r.amountPaid ?? t.amountPaid ?? 0).toLocaleString('en-IN')}</td></tr>
+                                    <tr><td><strong>Payment Mode</strong></td><td>${r.paymentMode || t.paymentMode || ''}</td></tr>
+                                    <tr><td><strong>Reference</strong></td><td>${r.transactionRef || t.transactionRef || ''}</td></tr>
+                                    <tr><td><strong>Date</strong></td><td>${formatDate(r.paidAt || t.createdAt)}</td></tr>
+                                  </table>
+                                  <p style="margin-top:24px"><button onclick="window.print()">Print / Save PDF</button></p>
+                                  </body></html>
+                                `);
+                                win.document.close();
+                              }
+                            } catch (err) {
+                              setError(err.message || 'Unable to load receipt.');
+                            }
+                          }}
+                          className="rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                        >
+                          Receipt
+                        </button>
+                      )}
+                    </td>
                   </tr>
                 ))
               )}

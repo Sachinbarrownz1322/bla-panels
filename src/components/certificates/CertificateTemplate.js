@@ -83,7 +83,11 @@ export const CERTIFICATE_CATEGORIES = [
 ];
 
 const TYPE_SUBTITLES = {
-  TRAINING_COMPLETION: '', ASSESSMENT_PARTICIPATION: '', ACHIEVEMENT: '', WORKSHOP_PARTICIPATION: '', SEMINAR_PARTICIPATION: '',
+  TRAINING_COMPLETION: 'OF TRAINING COMPLETION',
+  ASSESSMENT_PARTICIPATION: 'OF ASSESSMENT PARTICIPATION',
+  ACHIEVEMENT: 'OF ACHIEVEMENT',
+  WORKSHOP_PARTICIPATION: 'OF WORKSHOP PARTICIPATION',
+  SEMINAR_PARTICIPATION: 'OF SEMINAR PARTICIPATION',
   INTERNSHIP: 'OF INTERNSHIP',
   WORKSHOP: 'OF WORKSHOP',
   INDUSTRIAL_VISIT: 'OF INDUSTRIAL VISIT',
@@ -155,7 +159,7 @@ export default function CertificateTemplate({
 
   const certId = data.certificateId || '';
 
-  const subtitle = data.subtitle || TYPE_SUBTITLES[data.certificateType] || '';
+  const subtitle = data.subtitle || TYPE_SUBTITLES[data.certificateType] || 'OF COMPLETION';
   const certTypeLabel = String(data.certificateType || 'TRAINING_COMPLETION').replace(/_/g, ' ');
   const studentName = data.studentName || '';
   const studentStream = data.studentStream || '';
@@ -335,15 +339,15 @@ export default function CertificateTemplate({
         </div>
 
         {/* Top-Center Title */}
-        <div style={{ textAlign: 'center', paddingTop: 4 }}>
+        <div style={{ textAlign: 'center', paddingTop: 4, flex: 1, paddingLeft: 12, paddingRight: 12 }}>
           <h1
             style={{
-              fontSize: 44,
+              fontSize: (data.title || data.heading || 'CERTIFICATE').length > 14 ? 32 : 44,
               fontWeight: 700,
               fontFamily: 'Georgia, "Times New Roman", serif',
-              letterSpacing: '0.2em',
+              letterSpacing: (data.title || data.heading || 'CERTIFICATE').length > 14 ? '0.12em' : '0.2em',
               color: '#ffffff',
-              lineHeight: 1.05,
+              lineHeight: 1.15,
               margin: 0,
               textShadow: '0 2px 6px rgba(0, 0, 0, 0.28)',
             }}
@@ -356,7 +360,7 @@ export default function CertificateTemplate({
               alignItems: 'center',
               justifyContent: 'center',
               gap: 10,
-              marginTop: 8,
+              marginTop: 12,
             }}
           >
             <span style={{ width: 28, height: 1.5, backgroundColor: accent, opacity: 0.85 }} />

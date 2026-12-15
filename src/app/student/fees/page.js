@@ -602,17 +602,60 @@ export default function StudentFeesPage() {
                   <th className="px-4 py-3">Mode</th>
                   <th className="px-4 py-3">Amount</th>
                   <th className="px-4 py-3">Status</th>
+                  <th className="px-4 py-3 text-right">Receipt</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
                 {history.map((row) => (
                   <tr key={row._id}>
                     <td className="px-4 py-3 text-slate-600">{formatDate(row.createdAt)}</td>
-                    <td className="px-4 py-3 font-medium text-slate-900">{row.courseTitle || '—'}</td>
+                    <td className="px-4 py-3 font-medium text-slate-900">
+                      {row.courseTitle || row.course?.title || row.enrollmentFee?.courseTitle || summary?.enrollmentFee?.courseTitle || 'Course Fee'}
+                    </td>
                     <td className="px-4 py-3 font-mono text-xs text-slate-600">{row.transactionRef}</td>
                     <td className="px-4 py-3 text-slate-600">{row.paymentMode}</td>
                     <td className="px-4 py-3 font-semibold text-slate-900">{formatINR(row.amountPaid)}</td>
                     <td className="px-4 py-3"><StatusBadge status={row.status} /></td>
+                    <td className="px-4 py-3 text-right">
+                      {row.status === 'PAID' && (
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            try {
+                              const res = await apiRequest(`/fees/receipt/${row._id}`);
+                              const r = res?.receipt;
+                              if (!r) return;
+                              const win = window.open('', '_blank', 'width=700,height=600');
+                              if (win) {
+                                win.document.write(`
+                                  <html><head><title>Fee Receipt ${r.receiptNumber || row.transactionRef}</title>
+                                  <style>body{font-family:Arial,sans-serif;padding:32px;color:#1e293b}h1{color:#2E3192;margin-bottom:4px}table{width:100%;border-collapse:collapse;margin-top:20px}td{padding:10px;border-bottom:1px solid #e2e8f0}</style>
+                                  </head><body>
+                                  <h1>Barrownz Learning Academy</h1><p>Official Fee Payment Receipt</p><hr/>
+                                  <table>
+                                    <tr><td><strong>Receipt No</strong></td><td>${r.receiptNumber || row.transactionRef}</td></tr>
+                                    <tr><td><strong>Student</strong></td><td>${r.studentName || ''}</td></tr>
+                                    <tr><td><strong>Course</strong></td><td>${r.courseTitle || row.courseTitle || summary?.enrollmentFee?.courseTitle || 'Course Fee'}</td></tr>
+                                    <tr><td><strong>Amount Paid</strong></td><td>₹${Number(r.amountPaid ?? row.amountPaid ?? 0).toLocaleString('en-IN')}</td></tr>
+                                    <tr><td><strong>Payment Mode</strong></td><td>${r.paymentMode || row.paymentMode}</td></tr>
+                                    <tr><td><strong>Reference</strong></td><td>${r.transactionRef || row.transactionRef}</td></tr>
+                                    <tr><td><strong>Date</strong></td><td>${formatDate(r.paidAt || row.createdAt)}</td></tr>
+                                  </table>
+                                  <p style="margin-top:24px"><button onclick="window.print()">Print / Save PDF</button></p>
+                                  </body></html>
+                                `);
+                                win.document.close();
+                              }
+                            } catch (err) {
+                              setError(err.message || 'Unable to load receipt.');
+                            }
+                          }}
+                          className="inline-flex items-center gap-1 rounded-lg border border-slate-300 px-2.5 py-1 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                        >
+                          <Receipt className="h-3.5 w-3.5" /> Receipt
+                        </button>
+                      )}
+                    </td>
                   </tr>
                 ))}
               </tbody>
