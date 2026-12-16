@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { LogOut, ShieldCheck, Menu, X, Bell, CheckCheck, ChevronDown, ChevronRight } from 'lucide-react';
@@ -41,6 +41,8 @@ export default function PortalShell({
       ? 'student'
       : 'portal';
 
+  const redirectingRef = useRef(false);
+
   const clearLocalAuth = () => {
     try {
       window.localStorage.removeItem('bla_auth_token');
@@ -65,6 +67,8 @@ export default function PortalShell({
       loadNotifications();
     } catch (error) {
       if (error.status === 401) {
+        if (redirectingRef.current) return;
+        redirectingRef.current = true;
         clearLocalAuth();
         window.location.replace(`${WEBSITE_BASE_URL}/login?mode=${loginMode}&logged_out=1`);
         return;
@@ -91,6 +95,8 @@ export default function PortalShell({
       .catch((error) => {
         if (!active) return;
         if (error.status === 401) {
+          if (redirectingRef.current) return;
+          redirectingRef.current = true;
           clearLocalAuth();
           window.location.replace(`${WEBSITE_BASE_URL}/login?mode=${loginMode}&logged_out=1`);
           return;
@@ -112,7 +118,8 @@ export default function PortalShell({
   }, []);
 
   const handleLogout = async () => {
-    if (toastMsg === 'Signed out successfully! Redirecting to login...') return;
+    if (redirectingRef.current) return;
+    redirectingRef.current = true;
     setLogoutConfirmOpen(false);
     setToastMsg('Signed out successfully! Redirecting to login...');
     clearLocalAuth();
