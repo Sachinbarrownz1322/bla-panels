@@ -92,7 +92,7 @@ export default function PortalShell({
         if (!active) return;
         if (error.status === 401) {
           clearLocalAuth();
-          window.location.replace(`${WEBSITE_BASE_URL}/login?mode=${loginMode}`);
+          window.location.replace(`${WEBSITE_BASE_URL}/login?mode=${loginMode}&logged_out=1`);
           return;
         }
         setAuthError(error.message || 'Unable to verify your session. Please try again.');
