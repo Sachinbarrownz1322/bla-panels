@@ -342,17 +342,19 @@ export default function CertificateTemplate({
         <div style={{ textAlign: 'center', paddingTop: 4, flex: 1, paddingLeft: 12, paddingRight: 12 }}>
           <h1
             style={{
-              fontSize: (data.title || data.heading || 'CERTIFICATE').length > 14 ? 32 : 44,
+              fontSize: 44,
               fontWeight: 700,
               fontFamily: 'Georgia, "Times New Roman", serif',
-              letterSpacing: (data.title || data.heading || 'CERTIFICATE').length > 14 ? '0.12em' : '0.2em',
+              letterSpacing: '0.2em',
               color: '#ffffff',
-              lineHeight: 1.15,
+              lineHeight: 1.1,
               margin: 0,
               textShadow: '0 2px 6px rgba(0, 0, 0, 0.28)',
             }}
           >
-            {data.title || data.heading || 'CERTIFICATE'}
+            {(data.title || data.heading || 'CERTIFICATE').toUpperCase().includes('COMPLETION') && subtitle
+              ? 'CERTIFICATE'
+              : (data.title || data.heading || 'CERTIFICATE')}
           </h1>
           <div
             style={{
@@ -465,9 +467,10 @@ export default function CertificateTemplate({
         <div
           style={{
             marginTop: 18,
-            fontSize: 16.5,
-            lineHeight: 2.1,
-            color: '#334155',
+            fontFamily: 'Georgia, "Times New Roman", serif',
+            fontSize: 18,
+            lineHeight: 1.9,
+            color: '#1e293b',
             maxWidth: 920,
             marginLeft: 'auto',
             marginRight: 'auto',
@@ -478,26 +481,28 @@ export default function CertificateTemplate({
           <span
             style={{
               display: 'inline-block',
-            minWidth: 0,
-            padding: '0 8px',
-            fontSize: 24,
+              padding: '0 8px',
+              margin: '0 4px',
+              fontSize: 22,
               fontWeight: 700,
               color: '#0f172a',
               letterSpacing: '0.02em',
+              borderBottom: '1px solid #cbd5e1',
             }}
           >
             {studentName}
           </span>
           {(isTraining || isInternship) && studentStream && (
             <>
-              <span>, a Student of </span>
+              <span>, a student of </span>
               <span
                 style={{
                   display: 'inline-block',
-                  minWidth: 90,
+                  minWidth: 80,
                   borderBottom: '1px solid #334155',
                   padding: '0 10px',
-                  fontWeight: 600,
+                  margin: '0 4px',
+                  fontWeight: 700,
                   color: '#0f172a',
                 }}
               >
@@ -507,14 +512,15 @@ export default function CertificateTemplate({
           )}
           {(isTraining || isInternship) && studentCollege && (
             <>
-              <span>{studentStream ? ' at ' : ', a Student at '}</span>
+              <span>{studentStream ? ' at ' : ', a student at '}</span>
               <span
                 style={{
                   display: 'inline-block',
-                  minWidth: 210,
+                  minWidth: 180,
                   borderBottom: '1px solid #334155',
                   padding: '0 12px',
-                  fontWeight: 600,
+                  margin: '0 4px',
+                  fontWeight: 700,
                   color: '#0f172a',
                 }}
               >
@@ -522,7 +528,7 @@ export default function CertificateTemplate({
               </span>
             </>
           )}
-          <div style={{ marginTop: 12, fontSize: 21, lineHeight: 1.55, fontWeight: 500, color: '#1e293b' }}>{bodyWording}</div>
+          <div style={{ marginTop: 14, fontSize: 18, lineHeight: 1.65, fontWeight: 500, color: '#1e293b' }}>{bodyWording}</div>
           {[
             ['Score', event.score], ['Grade', event.grade || data.gradeOrScore], ['Rank', event.rank], ['Achievement', event.achievement],
           ].filter(([, value]) => String(value || '').trim()).length > 0 && <div style={{ marginTop: 14, display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: 20, fontSize: 14, color: '#334155' }}>
