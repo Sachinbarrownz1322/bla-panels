@@ -213,19 +213,24 @@ export default function HrFeesPage() {
     e.preventDefault();
     if (discForm.busy || !detail?.summary?.enrollmentFee) return;
     const snap = detail.summary.enrollmentFee;
+    const dtype = discForm.discountType || 'AMOUNT';
+    const dval = Number(discForm.requestedDiscountAmount);
     setDiscForm((p) => ({ ...p, busy: true }));
     try {
       await apiRequest('/fees/discounts/request', {
         method: 'POST',
         body: JSON.stringify({
+          ledgerId: snap._id,
+          discountType: dtype,
+          discountValue: dval,
           studentId: snap.student?._id || snap.student,
           courseId: snap.course?._id || snap.course,
-          requestedDiscountAmount: Number(discForm.requestedDiscountAmount),
+          requestedDiscountAmount: dval,
           reason: discForm.reason.trim(),
         }),
       });
       setToast({ type: 'success', text: 'Discount request submitted for Admin approval.' });
-      setDiscForm({ open: false, requestedDiscountAmount: '', reason: '', busy: false });
+      setDiscForm({ open: false, discountType: 'AMOUNT', requestedDiscountAmount: '', reason: '', busy: false });
       await loadDiscounts();
     } catch (err) {
       setToast({ type: 'error', text: err?.message || 'Failed to submit discount request.' });
@@ -713,14 +718,52 @@ export default function HrFeesPage() {
       )}
 
       {discForm.open && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
-          <form onSubmit={handleRequestDiscount} className="w-full max-w-md space-y-3 rounded-xl bg-white p-5">
-            <h3 className="text-lg font-semibold">Request Individual Discount</h3>
-            <input type="number" required min="1" placeholder="Discount Amount" value={discForm.requestedDiscountAmount} onChange={(e) => setDiscForm((p) => ({ ...p, requestedDiscountAmount: e.target.value }))} className="w-full rounded border px-3 py-2 text-sm" />
-            <input type="text" required placeholder="Reason" value={discForm.reason} onChange={(e) => setDiscForm((p) => ({ ...p, reason: e.target.value }))} className="w-full rounded border px-3 py-2 text-sm" />
-            <div className="flex justify-end gap-2">
-              <button type="button" onClick={() => setDiscForm((p) => ({ ...p, open: false }))} className="rounded border px-3 py-1.5 text-sm">Cancel</button>
-              <button type="submit" disabled={discForm.busy} className="rounded bg-[#2E3192] px-4 py-1.5 text-sm font-semibold text-white">{discForm.busy ? 'Submitting...' : 'Submit Request'}</button>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+          <form onSubmit={handleRequestDiscount} className="w-full max-w-md space-y-4 rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
+            <div>
+              <h3 className="text-base font-bold text-[#2E3192]">Request Individual Discount</h3>
+              <p className="text-xs text-slate-500 mt-0.5">Hint: Choose Fixed Amount (₹) or Percentage (%) — Admin approval is required.</p>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Discount Type *</label>
+              <select
+                value={discForm.discountType || 'AMOUNT'}
+                onChange={(e) => setDiscForm((p) => ({ ...p, discountType: e.target.value }))}
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#0071BC] focus:outline-none"
+              >
+                <option value="AMOUNT">Fixed Amount (₹)</option>
+                <option value="PERCENT">Percentage (%)</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                {(discForm.discountType || 'AMOUNT') === 'PERCENT' ? 'Discount Percentage (%) *' : 'Discount Amount (INR) *'}
+              </label>
+              <input
+                type="number"
+                required
+                min="1"
+                max={(discForm.discountType || 'AMOUNT') === 'PERCENT' ? 100 : undefined}
+                placeholder={(discForm.discountType || 'AMOUNT') === 'PERCENT' ? 'e.g. 15' : 'e.g. 2000'}
+                value={discForm.requestedDiscountAmount}
+                onChange={(e) => setDiscForm((p) => ({ ...p, requestedDiscountAmount: e.target.value }))}
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#0071BC] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">Reason for Discount *</label>
+              <input
+                type="text"
+                required
+                placeholder="e.g. Family hardship / Merit scholarship"
+                value={discForm.reason}
+                onChange={(e) => setDiscForm((p) => ({ ...p, reason: e.target.value }))}
+                className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm text-slate-900 focus:border-[#0071BC] focus:outline-none"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-1">
+              <button type="button" onClick={() => setDiscForm((p) => ({ ...p, open: false }))} className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
+              <button type="submit" disabled={discForm.busy} className="rounded-xl bg-[#2E3192] px-4 py-2 text-xs font-semibold text-white hover:bg-[#23267a] disabled:opacity-50">{discForm.busy ? 'Submitting...' : 'Submit Request'}</button>
             </div>
           </form>
         </div>

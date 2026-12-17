@@ -818,31 +818,6 @@ export default function HRCertificatesPage() {
             </div>
           )}
 
-          {/* Student Email OTP Verification */}
-          <div className="p-3 rounded-xl bg-sky-50/70 border border-sky-200 space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-bold text-slate-700">Student Email OTP (Generation & Mail Share)</span>
-              <button
-                type="button"
-                disabled={otpSending}
-                onClick={handleSendOtp}
-                className="px-3 py-1 rounded-lg bg-[#2E3192] hover:bg-[#0071BC] disabled:opacity-50 text-white text-xs font-bold"
-              >
-                {otpSending ? 'Sending...' : 'Send OTP'}
-              </button>
-            </div>
-            {otpVerified && <p className="text-xs text-emerald-700 font-bold">✓ Student OTP Verified</p>}
-            {!otpVerified && otpSentMsg && <p className="text-xs text-emerald-700 font-medium">{otpSentMsg}</p>}
-            <input
-              type="text"
-              maxLength={6}
-              placeholder="Enter 6-digit OTP sent to student email"
-              value={form.otp}
-              onChange={(e) => setForm({ ...form, otp: e.target.value })}
-              className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-sm font-mono"
-            />
-          </div>
-
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">Certificate ID (Optional)</label>

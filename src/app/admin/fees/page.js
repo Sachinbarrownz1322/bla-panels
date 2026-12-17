@@ -56,6 +56,7 @@ function StatusBadge({ status }) {
 }
 
 export default function AdminFeesPage() {
+  const [regFeeModal, setRegFeeModal] = useState({ open: false, student: null, newFee: '500', reason: '', busy: false, error: '' });
   const [items, setItems] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 1 });
   const [search, setSearch] = useState('');
@@ -548,25 +549,15 @@ export default function AdminFeesPage() {
                       <td className="py-3 px-4 text-right space-x-2">
                         <button
                           type="button"
-                          onClick={async () => {
-                            const newFeeStr = window.prompt(`Enter custom Registration Fee (Default: ₹500, Current: ₹${s.registrationFeeAmount}) for ${s.name}:`, String(s.registrationFeeAmount || 500));
-                            if (newFeeStr === null) return;
-                            const reason = window.prompt('Enter mandatory reason for changing Registration Fee:');
-                            if (!reason || !reason.trim()) {
-                              setToast({ type: 'error', text: 'Reason is mandatory when changing registration fee.' });
-                              return;
-                            }
-                            try {
-                              const res = await apiRequest(`/fees/otr-students/${s._id}/registration-fee`, {
-                                method: 'PATCH',
-                                body: JSON.stringify({ newFee: Number(newFeeStr), reason }),
-                              });
-                              setToast({ type: 'success', text: res.message || 'Registration fee updated.' });
-                              const otrRes = await apiRequest('/fees/otr-students');
-                              setOtrStudents(otrRes.students || []);
-                            } catch (err) {
-                              setToast({ type: 'error', text: err.message });
-                            }
+                          onClick={() => {
+                            setRegFeeModal({
+                              open: true,
+                              student: s,
+                              newFee: String(s.registrationFeeAmount ?? 500),
+                              reason: '',
+                              busy: false,
+                              error: '',
+                            });
                           }}
                           className="inline-flex items-center gap-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 px-2.5 py-1.5 text-xs font-semibold cursor-pointer"
                         >
@@ -1330,6 +1321,98 @@ export default function AdminFeesPage() {
             >
               OK
             </button>
+          </div>
+        </div>
+      )}
+
+      {regFeeModal.open && regFeeModal.student && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl space-y-4">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="text-base font-bold text-[#2E3192]">Edit Registration Fee</h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {regFeeModal.student.name} • Current: ₹{Number(regFeeModal.student.registrationFeeAmount ?? 500).toLocaleString('en-IN')}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRegFeeModal({ open: false, student: null, newFee: '500', reason: '', busy: false, error: '' })}
+                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+              >
+                ✕
+              </button>
+            </div>
+
+            {regFeeModal.error && (
+              <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+                {regFeeModal.error}
+              </div>
+            )}
+
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                if (!regFeeModal.reason.trim()) {
+                  setRegFeeModal((m) => ({ ...m, error: 'Reason is mandatory when changing registration fee.' }));
+                  return;
+                }
+                setRegFeeModal((m) => ({ ...m, busy: true, error: '' }));
+                try {
+                  const res = await apiRequest(`/fees/otr-students/${regFeeModal.student._id}/registration-fee`, {
+                    method: 'PATCH',
+                    body: JSON.stringify({ newFee: Number(regFeeModal.newFee), reason: regFeeModal.reason.trim() }),
+                  });
+                  setToast({ type: 'success', text: res.message || 'Registration fee updated.' });
+                  const otrRes = await apiRequest('/fees/otr-students');
+                  setOtrStudents(otrRes.students || []);
+                  setRegFeeModal({ open: false, student: null, newFee: '500', reason: '', busy: false, error: '' });
+                } catch (err) {
+                  setRegFeeModal((m) => ({ ...m, busy: false, error: err.message || 'Unable to update registration fee.' }));
+                }
+              }}
+              className="space-y-4"
+            >
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Custom Registration Fee (INR) *</label>
+                <input
+                  type="number"
+                  min={0}
+                  required
+                  value={regFeeModal.newFee}
+                  onChange={(e) => setRegFeeModal((m) => ({ ...m, newFee: e.target.value }))}
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2.5 text-sm font-semibold text-slate-900 focus:border-[#0071BC] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Reason for Change *</label>
+                <textarea
+                  rows={2}
+                  required
+                  placeholder="e.g. Scholarship / Special discount approved"
+                  value={regFeeModal.reason}
+                  onChange={(e) => setRegFeeModal((m) => ({ ...m, reason: e.target.value }))}
+                  className="w-full rounded-xl border border-slate-300 px-3.5 py-2 text-sm text-slate-900 focus:border-[#0071BC] focus:outline-none"
+                />
+              </div>
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={regFeeModal.busy}
+                  onClick={() => setRegFeeModal({ open: false, student: null, newFee: '500', reason: '', busy: false, error: '' })}
+                  className="rounded-xl border border-slate-300 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={regFeeModal.busy}
+                  className="rounded-xl bg-[#2E3192] px-4 py-2 text-xs font-semibold text-white hover:bg-[#23267a] disabled:opacity-50"
+                >
+                  {regFeeModal.busy ? 'Saving...' : 'Update Fee'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
