@@ -8,6 +8,7 @@ import { apiRequest, resolveCmsMediaUrl, WEBSITE_BASE_URL } from '../../lib/api'
 import BrandLoader from './BrandLoader';
 import { motion, AnimatePresence } from 'framer-motion';
 import { pageTransition, modalTransition, fadeDown } from '../motion/variants';
+import useModalBehavior from './useModalBehavior';
 
 export default function PortalShell({
   title,
@@ -42,6 +43,31 @@ export default function PortalShell({
       : 'portal';
 
   const redirectingRef = useRef(false);
+  const notifRef = useRef(null);
+  const logoutDialogRef = useRef(null);
+  useModalBehavior({
+    open: logoutConfirmOpen,
+    onClose: () => setLogoutConfirmOpen(false),
+    containerRef: logoutDialogRef,
+  });
+
+  useEffect(() => {
+    if (!notifOpen) return;
+    const handleOutside = (e) => {
+      if (notifRef.current && !notifRef.current.contains(e.target)) {
+        setNotifOpen(false);
+      }
+    };
+    const handleKey = (e) => {
+      if (e.key === 'Escape') setNotifOpen(false);
+    };
+    document.addEventListener('pointerdown', handleOutside);
+    document.addEventListener('keydown', handleKey);
+    return () => {
+      document.removeEventListener('pointerdown', handleOutside);
+      document.removeEventListener('keydown', handleKey);
+    };
+  }, [notifOpen]);
 
   const clearLocalAuth = () => {
     try {
@@ -316,7 +342,7 @@ export default function PortalShell({
                   user?.name?.trim()?.[0]?.toUpperCase() || 'U'
               )}
             </div>
-            <div className="relative">
+            <div ref={notifRef} className="relative">
               <button
                 onClick={() => {
                   setNotifOpen((prev) => !prev);
@@ -411,12 +437,17 @@ export default function PortalShell({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget) setLogoutConfirmOpen(false);
+            }}
           >
             <motion.div
               variants={modalTransition}
               initial="initial"
               animate="animate"
               exit="exit"
+              ref={logoutDialogRef}
+              tabIndex={-1}
               className="bg-white rounded-3xl max-w-sm w-full p-6 text-center space-y-4 shadow-2xl border border-slate-200"
             >
               <div className="w-14 h-14 rounded-full bg-rose-50 text-rose-600 flex items-center justify-center mx-auto border border-rose-100">

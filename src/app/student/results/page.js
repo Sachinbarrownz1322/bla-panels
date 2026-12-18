@@ -88,7 +88,17 @@ export default function StudentResultsPage() {
                 </div>
                 <div className="bg-slate-50 rounded-lg p-2">
                   <span className="block text-[10px] text-slate-400">Percent</span>
-                  <span className="font-bold text-[#0071BC]">{r.percentage}%</span>
+                  <span
+                    className={`inline-block px-2 py-0.5 rounded font-bold border ${
+                      Number(r.percentage) >= 75
+                        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                        : Number(r.percentage) >= 40
+                          ? 'bg-amber-50 text-amber-800 border-amber-200'
+                          : 'bg-red-50 text-red-700 border-red-200'
+                    }`}
+                  >
+                    {r.percentage}%
+                  </span>
                 </div>
                 <div className="bg-slate-50 rounded-lg p-2">
                   <span className="block text-[10px] text-slate-400">Correct</span>

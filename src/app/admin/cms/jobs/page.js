@@ -187,6 +187,7 @@ export default function AdminCmsJobsPage() {
             <Briefcase className="w-6 h-6 text-[#2E3192]" />
             Careers &amp; Job Openings (CMS)
           </h1>
+          <Link href="/admin/cms/jobs/applications" className="mt-2 inline-flex text-sm font-semibold text-[#2E3192] hover:underline">View submitted applications</Link>
         </div>
 
         <button

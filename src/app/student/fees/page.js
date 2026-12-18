@@ -385,9 +385,14 @@ export default function StudentFeesPage() {
           ) : summary ? (
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
               <div className="rounded-xl border border-slate-200 bg-white p-4">
-                <p className="text-xs font-medium text-slate-500">Original Snapshot Payable</p>
+                <p className="text-xs font-medium text-slate-500">Original Course Fee</p>
                 <p className="mt-1 text-2xl font-bold text-slate-900">{formatINR(summary.originalTotalPayable)}</p>
-                <p className="mt-1 text-xs text-slate-500">Approved Discounts: {formatINR(summary.approvedDiscounts)}</p>
+                <p className="mt-1 text-xs text-slate-500">
+                  Approved Discount: {formatINR(summary.approvedDiscounts)}
+                  {summary.originalTotalPayable > 0 && summary.approvedDiscounts > 0
+                    ? ` (${Math.round((summary.approvedDiscounts / summary.originalTotalPayable) * 100)}%)`
+                    : ''}
+                </p>
               </div>
               <div className="rounded-xl border border-slate-200 bg-white p-4">
                 <p className="text-xs font-medium text-slate-500">Net Payable</p>
@@ -471,7 +476,7 @@ export default function StudentFeesPage() {
                   <div className="space-y-1">
                     <p className="text-sm font-bold text-amber-900">Are you sure you want to pay in installments?</p>
                     <p className="text-xs text-amber-800">
-                      With One-Time Payment, you get <strong>10% OFF ({formatINR(Math.round(summary.outstandingBalance * 0.1))} saved)</strong>.
+                      Paying in installments follows the scheduled due dates configured for your enrollment.
                     </p>
                   </div>
                   <div className="flex gap-2">
@@ -480,7 +485,7 @@ export default function StudentFeesPage() {
                       onClick={() => setPaymentPlan('onetime')}
                       className="rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-700 cursor-pointer"
                     >
-                      Switch to One-Time (Save 10%)
+                      Switch to One-Time Payment
                     </button>
                     <button
                       type="button"

@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Upload, Search, CheckCircle2, X, Trash2 } from 'lucide-react';
 import { apiRequest, resolveCmsMediaUrl } from '../../lib/api';
+import useModalBehavior from '../shared/useModalBehavior';
 
 export default function MediaPickerModal({ isOpen, onClose, onSelect }) {
   const [items, setItems] = useState([]);
@@ -11,6 +12,12 @@ export default function MediaPickerModal({ isOpen, onClose, onSelect }) {
   const [uploading, setUploading] = useState(false);
   const [deletingId, setDeletingId] = useState('');
   const [error, setError] = useState('');
+  const dialogRef = useRef(null);
+  const busy = uploading || Boolean(deletingId);
+  const safeClose = () => {
+    if (!busy) onClose();
+  };
+  useModalBehavior({ open: isOpen, onClose: safeClose, containerRef: dialogRef });
 
   const handleDeleteMedia = async (e, item) => {
     e.stopPropagation();
@@ -78,14 +85,25 @@ export default function MediaPickerModal({ isOpen, onClose, onSelect }) {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4">
-      <div className="bg-white rounded-2xl max-w-4xl w-full p-6 space-y-4 max-h-[90vh] flex flex-col">
+    <div
+      className="fixed inset-0 z-50 bg-slate-900/60 flex items-center justify-center p-4"
+      role="dialog"
+      aria-modal="true"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) safeClose();
+      }}
+    >
+      <div
+        ref={dialogRef}
+        tabIndex={-1}
+        className="bg-white rounded-2xl max-w-4xl w-full p-6 space-y-4 max-h-[90vh] flex flex-col"
+      >
         <div className="flex items-center justify-between border-b pb-3">
           <div>
             <h2 className="text-base font-bold text-[#2E3192]">Media Library</h2>
             <p className="text-xs text-slate-500">Select an existing image or upload a new asset (JPG, PNG, WEBP, GIF, PDF — max 5MB).</p>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600">
+          <button onClick={safeClose} disabled={busy} aria-label="Close media library" className="text-slate-400 hover:text-slate-600 disabled:opacity-40">
             <X className="w-5 h-5" />
           </button>
         </div>

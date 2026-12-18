@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Archive, Search, RefreshCw, Eye, X } from 'lucide-react';
 import { apiRequest } from '../../../lib/api';
 import { ErrorState } from '../../../components/shared/StateFeedback';
@@ -14,6 +14,19 @@ export default function AdminLegacyArchivePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [viewing, setViewing] = useState(null);
+  const openerRef = useRef(null);
+
+  useEffect(() => {
+    if (!viewing) return undefined;
+    const closeOnEscape = (event) => {
+      if (event.key === 'Escape') setViewing(null);
+    };
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.removeEventListener('keydown', closeOnEscape);
+      openerRef.current?.focus();
+    };
+  }, [viewing]);
 
   const loadTables = useCallback(async () => {
     try {
@@ -164,7 +177,7 @@ export default function AdminLegacyArchivePage() {
                       <td className="px-4 py-3 text-right">
                         <button
                           type="button"
-                          onClick={() => setViewing(row)}
+                          onClick={(event) => { openerRef.current = event.currentTarget; setViewing(row); }}
                           className="inline-flex items-center gap-1 rounded-lg bg-[#2E3192] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0071BC]"
                         >
                           <Eye className="h-3.5 w-3.5" />
@@ -207,11 +220,11 @@ export default function AdminLegacyArchivePage() {
       )}
 
       {viewing && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
-          <div className="w-full max-w-2xl max-h-[80vh] flex flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl">
+        <div role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) setViewing(null); }} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-sm p-4">
+          <div role="dialog" aria-modal="true" aria-labelledby="legacy-record-title" onMouseDown={(event) => event.stopPropagation()} className="w-full max-w-2xl max-h-[80vh] flex flex-col rounded-2xl border border-slate-200 bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3.5">
               <div>
-                <h3 className="text-base font-bold text-[#2E3192]">
+                <h3 id="legacy-record-title" className="text-base font-bold text-[#2E3192]">
                   {viewing.sourceTable} — Row #{viewing.rowNumber}
                 </h3>
                 <p className="text-xs text-slate-500">{viewing.sourceFile}</p>

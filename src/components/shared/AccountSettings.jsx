@@ -196,13 +196,14 @@ export default function AccountSettings() {
         method: 'POST',
         body: formData,
       });
-      setProfile((current) => ({ ...current, profilePhotoUrl: response.profilePhotoUrl }));
+      await loadProfile();
       window.dispatchEvent(new CustomEvent('bla:account-profile-updated', {
         detail: { profilePhotoUrl: response.profilePhotoUrl },
       }));
       setSelectedPhoto(null);
       setMessage(response.message || 'Profile photo updated.');
     } catch (requestError) {
+      setSelectedPhoto(null);
       setError(requestError.message || 'Unable to upload profile photo.');
     } finally {
       setUploading(false);
@@ -224,6 +225,9 @@ export default function AccountSettings() {
         method: 'POST',
         body: JSON.stringify({ currentPassword, newPassword }),
       });
+      if (response?.token && typeof window !== 'undefined') {
+        localStorage.setItem('bla_auth_token', response.token);
+      }
       setPasswordMessage(response.message || 'Password updated successfully.');
       setCurrentPassword('');
       setNewPassword('');
@@ -315,7 +319,10 @@ export default function AccountSettings() {
               className="hidden"
               onChange={(event) => {
                 const file = event.target.files?.[0] || null;
-                if (file && file.size > 3 * 1024 * 1024) {
+                if (file && !['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+                  setError('Choose a JPEG, PNG, or WebP image.');
+                  setSelectedPhoto(null);
+                } else if (file && file.size > 3 * 1024 * 1024) {
                   setError('Profile images must be 3 MB or smaller.');
                   setSelectedPhoto(null);
                 } else {

@@ -87,6 +87,25 @@ export default function AdminBatchesPage() {
     }
   };
 
+  const handleApproval = async (batchId, decision) => {
+    const reason = decision === 'REJECTED'
+      ? window.prompt('Enter rejection reason:')
+      : '';
+    if (decision === 'REJECTED' && !reason?.trim()) return;
+    setError('');
+    setMsg('');
+    try {
+      const res = await apiRequest(`/batches/${batchId}/approval`, {
+        method: 'PATCH',
+        body: JSON.stringify({ decision, reason: reason || '' }),
+      });
+      setMsg(res.message);
+      await loadAll();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
   const handleEnroll = async (batchId) => {
     const otrNumber = enrollOtr[batchId];
     if (!otrNumber) return;
@@ -314,8 +333,8 @@ export default function AdminBatchesPage() {
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
                     <p className="font-mono font-bold text-[#2E3192]">{b.code} — {b.name}</p>
-                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${ended ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}`}>
-                      {ended ? 'Ended' : 'Active'}
+                    <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${b.approvalStatus === 'PENDING' ? 'bg-amber-50 text-amber-700' : ended ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'}`}>
+                      {b.approvalStatus === 'PENDING' ? 'Pending Approval' : b.approvalStatus === 'REJECTED' ? 'Rejected' : ended ? 'Ended' : 'Active'}
                     </span>
                   </div>
                   <p className="text-slate-600">
@@ -326,6 +345,12 @@ export default function AdminBatchesPage() {
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
+                  {b.approvalStatus === 'PENDING' && (
+                    <>
+                      <button type="button" onClick={() => handleApproval(b._id, 'APPROVED')} className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-semibold hover:bg-emerald-700">Approve</button>
+                      <button type="button" onClick={() => handleApproval(b._id, 'REJECTED')} className="px-3 py-1.5 rounded-lg bg-rose-600 text-white font-semibold hover:bg-rose-700">Reject</button>
+                    </>
+                  )}
                   <button
                     type="button"
                     onClick={() => {

@@ -68,6 +68,25 @@ export default function AdminCoursesPage() {
     load();
   }, []);
 
+  const handleApproval = async (courseId, decision) => {
+    const reason = decision === 'REJECTED'
+      ? window.prompt('Enter rejection reason:')
+      : '';
+    if (decision === 'REJECTED' && !reason?.trim()) return;
+    setError('');
+    setMsg('');
+    try {
+      const res = await apiRequest(`/courses/${courseId}/approval`, {
+        method: 'PATCH',
+        body: JSON.stringify({ decision, reason: reason || '' }),
+      });
+      setMsg(res.message);
+      load();
+    } catch (err) {
+      setError(err.message);
+    }
+  };
+
   const handleCreate = async (e) => {
     e.preventDefault();
     setError('');
@@ -390,12 +409,18 @@ export default function AdminCoursesPage() {
                     )}
                   </td>
                   <td className="p-3.5">
-                    <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${c.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'}`}>
-                      {c.isActive ? 'Active' : 'Inactive'}
+                    <span className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${c.approvalStatus === 'PENDING' ? 'bg-amber-50 text-amber-700' : c.approvalStatus === 'REJECTED' ? 'bg-rose-50 text-rose-700' : c.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-700'}`}>
+                      {c.approvalStatus === 'PENDING' ? 'Pending Approval' : c.approvalStatus === 'REJECTED' ? 'Rejected' : c.isActive ? 'Active' : 'Inactive'}
                     </span>
                   </td>
                   <td className="p-3.5">
                     <div className="flex flex-wrap gap-1.5">
+                      {c.approvalStatus === 'PENDING' && (
+                        <>
+                          <button type="button" onClick={() => handleApproval(c._id, 'APPROVED')} className="px-2.5 py-1 rounded bg-emerald-600 text-white font-semibold hover:bg-emerald-700">Approve</button>
+                          <button type="button" onClick={() => handleApproval(c._id, 'REJECTED')} className="px-2.5 py-1 rounded bg-rose-600 text-white font-semibold hover:bg-rose-700">Reject</button>
+                        </>
+                      )}
                       <button
                         type="button"
                         onClick={() => {
@@ -504,7 +529,19 @@ export default function AdminCoursesPage() {
               </div>
               <div>
                 <label className="block font-semibold mb-1">Course Title *</label>
-                <input required value={editForm.title} onChange={(e) => setEditForm({ ...editForm, title: e.target.value })} className="w-full border border-slate-200 rounded-lg px-3 py-2" />
+                <select
+                  required
+                  value={editForm.title}
+                  onChange={(e) => setEditForm({ ...editForm, title: e.target.value })}
+                  className="w-full border border-slate-200 rounded-lg px-3 py-2 uppercase bg-white"
+                >
+                  {editForm.title && !COURSE_TITLE_SUGGESTIONS.includes(editForm.title) && (
+                    <option value={editForm.title}>{editForm.title.toUpperCase()}</option>
+                  )}
+                  {COURSE_TITLE_SUGGESTIONS.map((t) => (
+                    <option key={t} value={t}>{t.toUpperCase()}</option>
+                  ))}
+                </select>
               </div>
               <div>
                 <label className="block font-semibold mb-1">URL Slug *</label>

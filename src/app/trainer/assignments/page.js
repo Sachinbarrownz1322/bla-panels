@@ -14,6 +14,17 @@ function useToast() {
   return [toast, showToast];
 }
 
+const SCORE_THRESHOLDS = { high: 75, medium: 40 };
+
+function getScoreTone(marks, maxMarks) {
+  const max = Number(maxMarks || 0);
+  if (max <= 0) return 'text-slate-700 bg-slate-50 border-slate-200';
+  const pct = (Number(marks || 0) / max) * 100;
+  if (pct >= SCORE_THRESHOLDS.high) return 'text-emerald-700 bg-emerald-50 border-emerald-200';
+  if (pct >= SCORE_THRESHOLDS.medium) return 'text-amber-700 bg-amber-50 border-amber-200';
+  return 'text-red-700 bg-red-50 border-red-200';
+}
+
 export default function TrainerAssignmentsPage() {
   const [items, setItems] = useState([]);
   const [batches, setBatches] = useState([]);
@@ -194,43 +205,63 @@ export default function TrainerAssignmentsPage() {
       {/* Create Assignment Form */}
       <form
         onSubmit={handleCreate}
-        className="grid grid-cols-1 gap-3 rounded-xl border bg-white p-4 md:grid-cols-2"
+        className="grid grid-cols-1 gap-4 rounded-xl border bg-white p-4 md:grid-cols-2"
       >
-        <input
-          type="text"
-          required
-          placeholder="Assignment Title"
-          value={form.title}
-          onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))}
-          className="rounded border px-3 py-2 text-sm"
-        />
-        <select
-          required
-          value={form.batchId}
-          onChange={(e) => setForm((p) => ({ ...p, batchId: e.target.value }))}
-          className="rounded border px-3 py-2 text-sm"
-        >
-          <option value="">Select Batch</option>
-          {batches.map((b) => (
-            <option key={b._id} value={b._id}>{b.name || b.code}</option>
-          ))}
-        </select>
-        <input
-          type="date"
-          required
-          value={form.dueDate}
-          onChange={(e) => setForm((p) => ({ ...p, dueDate: e.target.value }))}
-          className="rounded border px-3 py-2 text-sm"
-        />
-        <input
-          type="number"
-          required
-          min="1"
-          placeholder="Max Marks"
-          value={form.maximumMarks}
-          onChange={(e) => setForm((p) => ({ ...p, maximumMarks: e.target.value }))}
-          className="rounded border px-3 py-2 text-sm"
-        />
+        <div>
+          <label className="block text-xs font-semibold text-slate-700 mb-1">
+            Assignment Title <span className="text-red-500">*</span>
+          </label>
+          <input
+            type="text"
+            required
+            placeholder="e.g. Build REST API with Express"
+            value={form.title}
+            onChange={(e) => setForm((p) => ({ ...p, title: e.target.value }))}
+            className="w-full rounded border px-3 py-2 text-sm"
+          />
+        </div>
+        <div>
+          <label className="block text-xs font-semibold text-slate-700 mb-1">
+            Target Batch <span className="text-red-500">*</span>
+          </label>
+          <select
+            required
+            value={form.batchId}
+            onChange={(e) => setForm((p) => ({ ...p, batchId: e.target.value }))}
+            className="w-full rounded border px-3 py-2 text-sm"
+          >
+            <option value="">Select Batch</option>
+            {batches.map((b) => (
+              <option key={b._id} value={b._id}>{b.name || b.code}</option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label className="block text-xs font-semibold text-slate-700 mb-1">
+            Due Date <span className="text-red-500">*</span>
+          </label>
+          <input
+            type="date"
+            required
+            value={form.dueDate}
+            onChange={(e) => setForm((p) => ({ ...p, dueDate: e.target.value }))}
+            className="w-full rounded border px-3 py-2 text-sm"
+          />
+        </div>
+        <div>
+          <label className="block text-xs font-semibold text-slate-700 mb-1">
+            Maximum Marks <span className="text-red-500">*</span>
+          </label>
+          <input
+            type="number"
+            required
+            min="1"
+            placeholder="e.g. 100"
+            value={form.maximumMarks}
+            onChange={(e) => setForm((p) => ({ ...p, maximumMarks: e.target.value }))}
+            className="w-full rounded border px-3 py-2 text-sm"
+          />
+        </div>
         <textarea
           placeholder="Instructions"
           value={form.instructions}
@@ -322,7 +353,7 @@ export default function TrainerAssignmentsPage() {
                       </span>
                     </div>
                     {alreadyEvaluated ? (
-                      <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-full px-2.5 py-0.5">
+                      <span className={`inline-flex items-center gap-1 text-xs font-bold border rounded-full px-2.5 py-0.5 ${getScoreTone(s.marksAwarded, maxMarks)}`}>
                         <CheckCircle2 className="h-3.5 w-3.5" />
                         {s.marksAwarded} / {maxMarks}
                       </span>
@@ -343,7 +374,7 @@ export default function TrainerAssignmentsPage() {
 
                   {/* Existing feedback (read-only display) */}
                   {alreadyEvaluated && s.trainerFeedback && (
-                    <p className="text-xs text-slate-500 italic">
+                    <p className={`inline-block rounded-lg border px-2.5 py-1 text-xs font-bold ${getScoreTone(s.marksAwarded, maxMarks)}`}>
                       Previous feedback: {s.trainerFeedback}
                     </p>
                   )}

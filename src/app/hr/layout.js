@@ -21,12 +21,14 @@ const HR_NAV = [
     icon: <CreditCard className="w-4 h-4" />,
     children: [
       { label: 'Due, Paid & Registered', href: '/hr/fees' },
-      { label: 'Installments', href: '/admin/fees/installments' },
-      { label: 'Payment History', href: '/admin/fees/history' },
+      { label: 'Installments', href: '/hr/fees/installments' },
+      { label: 'Payment History', href: '/hr/fees/history' },
     ],
   },
 
   { group: 'People & Support', label: 'Student Enrollment', href: '/hr/students', icon: <UserPlus className="w-4 h-4" /> },
+  { group: 'People & Support', label: 'Career Applications', href: '/hr/career-applications', icon: <UserPlus className="w-4 h-4" /> },
+  { group: 'People & Support', label: 'Student Documents', href: '/hr/documents', icon: <UserCheck className="w-4 h-4" /> },
   { group: 'People & Support', label: 'OTR Verification', href: '/hr/otr', icon: <UserCheck className="w-4 h-4" /> },
   { group: 'People & Support', label: 'Support Tickets', href: '/hr/support-tickets', icon: <LifeBuoy className="w-4 h-4" /> },
 

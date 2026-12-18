@@ -6,6 +6,8 @@ import { apiRequest } from '../../../lib/api';
 
 export default function StudentProfilePage() {
   const [profile, setProfile] = useState(null);
+  const [alternatePhone, setAlternatePhone] = useState('');
+  const [street, setStreet] = useState('');
   const [city, setCity] = useState('');
   const [pincode, setPincode] = useState('');
   const [loading, setLoading] = useState(true);
@@ -19,6 +21,8 @@ export default function StudentProfilePage() {
     try {
       const res = await apiRequest('/student/profile');
       setProfile(res.profile);
+      setAlternatePhone(res.profile?.alternatePhone || '');
+      setStreet(res.profile?.address?.street || '');
       setCity(res.profile?.address?.city || '');
       setPincode(res.profile?.address?.pincode || '');
     } catch (err) {
@@ -41,7 +45,7 @@ export default function StudentProfilePage() {
     try {
       const res = await apiRequest('/student/profile', {
         method: 'PATCH',
-        body: JSON.stringify({ address: { city, pincode } }),
+        body: JSON.stringify({ alternatePhone, address: { street, city, pincode } }),
       });
       setMsg(res.message);
       setProfile(res.profile);
@@ -122,6 +126,14 @@ export default function StudentProfilePage() {
             </div>
 
             <form onSubmit={handleSave} className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+              <div>
+                <label className="block font-bold mb-1">Alternate Phone</label>
+                <input value={alternatePhone} maxLength={13} placeholder="10-digit mobile" onChange={(e) => setAlternatePhone(e.target.value)} className="w-full px-3 py-2 rounded-lg border border-slate-200" />
+              </div>
+              <div>
+                <label className="block font-bold mb-1">Street Address</label>
+                <input value={street} placeholder="House / Street / Locality" onChange={(e) => setStreet(e.target.value)} className="w-full px-3 py-2 rounded-lg border border-slate-200" />
+              </div>
               <div>
                 <label className="block font-bold mb-1">City</label>
                 <input value={city} onChange={(e) => setCity(e.target.value)} className="w-full px-3 py-2 rounded-lg border border-slate-200" />

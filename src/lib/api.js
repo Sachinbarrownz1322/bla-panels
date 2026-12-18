@@ -73,7 +73,7 @@ export async function apiRequest(endpoint, options = {}) {
       headers['Authorization'] = `Bearer ${storedToken}`;
     }
   }
-  const { timeoutMs = 60000, signal: callerSignal, ...requestOptions } = options;
+  const { timeoutMs = 60000, signal: callerSignal, responseType, ...requestOptions } = options;
   const isFormData = typeof FormData !== 'undefined' && options.body instanceof FormData;
   if (isFormData) {
     delete headers['Content-Type'];
@@ -118,10 +118,14 @@ export async function apiRequest(endpoint, options = {}) {
   }
 
   let data = null;
-  try {
-    data = await response.json();
-  } catch {
-    data = null;
+  if (responseType === 'blob') {
+    data = await response.blob();
+  } else {
+    try {
+      data = await response.json();
+    } catch {
+      data = null;
+    }
   }
 
   if (!response.ok) {

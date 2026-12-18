@@ -49,6 +49,7 @@ const ADMIN_NAV = [
 
   { group: 'People Management', label: 'Users & Trainers', href: '/admin/users', icon: <Users className="w-4 h-4" /> },
   { group: 'People Management', label: 'OTR Verification', href: '/admin/otr', icon: <UserCheck className="w-4 h-4" /> },
+  { group: 'People Management', label: 'Student Documents', href: '/admin/documents', icon: <FileText className="w-4 h-4" /> },
   { group: 'People Management', label: 'HR Certificate Panel', href: '/admin/hr-certificates', icon: <FileCheck2 className="w-4 h-4" /> },
 
   { group: 'Communication', label: 'Inquiries & Leads', href: '/admin/inquiries', icon: <MessageSquare className="w-4 h-4" /> },
