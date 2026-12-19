@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Save, Image as ImageIcon } from 'lucide-react';
-import { apiRequest } from '../../../../lib/api';
+import { apiRequest, resolveCmsMediaUrl } from '../../../../lib/api';
 import MediaPickerModal from '../../../../components/cms/MediaPickerModal';
 import BrandLoader from '../../../../components/shared/BrandLoader';
+import { ErrorState } from '../../../../components/shared/StateFeedback';
 
 export default function CmsSiteSettingsPage() {
   const [form, setForm] = useState({
@@ -27,10 +28,15 @@ export default function CmsSiteSettingsPage() {
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const [configured, setConfigured] = useState(true);
 
-  useEffect(() => {
-    apiRequest('/cms/settings')
+  const loadSettings = useCallback(() => {
+    setLoading(true);
+    setLoadError('');
+    return apiRequest('/cms/settings')
       .then((res) => {
+        setConfigured(res.configured !== false);
         if (res.settings) {
           setForm({
             siteLogo: res.settings.siteLogo || null,
@@ -53,9 +59,10 @@ export default function CmsSiteSettingsPage() {
           });
         }
       })
-      .catch((err) => setError(err.message))
+      .catch((err) => setLoadError(err.message))
       .finally(() => setLoading(false));
   }, []);
+  useEffect(() => { loadSettings(); }, [loadSettings]);
 
   const handleSave = async (e) => {
     e.preventDefault();
@@ -67,6 +74,7 @@ export default function CmsSiteSettingsPage() {
         method: 'PATCH',
         body: JSON.stringify(form),
       });
+      setConfigured(true);
       setMsg(res.message);
     } catch (err) {
       setError(err.message);
@@ -94,10 +102,13 @@ export default function CmsSiteSettingsPage() {
         <div className="py-10 flex justify-center">
           <BrandLoader size="md" label="Loading settings..." />
         </div>
+      ) : loadError ? (
+        <ErrorState title="Couldn't load website settings" message={loadError} onRetry={loadSettings} />
       ) : (
         <form onSubmit={handleSave} className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm space-y-5 text-xs">
+          {!configured && <p className="rounded-lg bg-sky-50 p-3 text-sky-900">Review the default logo and contact details, then save your website settings.</p>}
           <div className="flex flex-wrap items-center gap-4 pb-4 border-b border-slate-100">
-            <img src={form.siteLogoUrl} alt="Site Logo" className="h-12 object-contain bg-slate-50 p-1.5 rounded border" />
+            <img src={resolveCmsMediaUrl(form.siteLogoUrl, { fallbackToWebsite: true })} alt="Site Logo" className="h-12 object-contain bg-slate-50 p-1.5 rounded border" />
             <div className="space-y-1">
               <p className="font-bold text-slate-800">Website Logo</p>
               <button

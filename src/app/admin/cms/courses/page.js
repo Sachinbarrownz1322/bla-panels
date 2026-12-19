@@ -1,5 +1,6 @@
 'use client';
 
+import { EmptyState, ErrorState } from '../../../../components/shared/StateFeedback';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -52,6 +53,7 @@ function slugify(text) {
 export default function AdminCmsCoursesPage() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [error, setError] = useState('');
   const [toast, setToast] = useState({ type: '', message: '' });
 
@@ -100,12 +102,13 @@ export default function AdminCmsCoursesPage() {
 
   const loadCourses = useCallback(async () => {
     setLoading(true);
+    setLoadError('');
     setError('');
     try {
       const res = await apiRequest('/cms/courses?limit=200');
       setItems(res?.items || []);
     } catch (err) {
-      setError(err.message || 'Failed to load CMS courses.');
+      setLoadError(err.message || 'Please try again.');
     } finally {
       setLoading(false);
     }
@@ -671,10 +674,10 @@ export default function AdminCmsCoursesPage() {
             <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-xs text-slate-500">
               Loading CMS courses...
             </div>
+          ) : loadError ? (
+            <ErrorState title="Unable to load this list" message={loadError} onRetry={() => loadCourses()} />
           ) : filtered.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-xs text-slate-500">
-              No CMS courses found.
-            </div>
+            <EmptyState title="No CMS courses to display" description={items.length ? 'No courses match your filters. Clear your search or choose All categories and statuses.' : 'Select Create CMS Course, add the course details and publish it to list it on the website.'} />
           ) : (
             <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
               <table className="w-full text-left text-xs">

@@ -114,8 +114,8 @@ export default function TrainerDashboardPage() {
 
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
         <h2 className="text-sm font-bold text-[#2E3192] mb-3">My Assigned Batches</h2>
-        {batches.length === 0 ? (
-          <p className="text-xs text-slate-500">No batches assigned yet.</p>
+        {loading ? <p className="text-xs text-slate-500">Loading assigned batches...</p> : error ? null : batches.length === 0 ? (
+          <p className="text-xs text-slate-500">Ask an admin to assign you to a batch. Once assigned, you can mark attendance, add materials and create assignments.</p>
         ) : (
           <div className="space-y-2.5">
             {batches.map((b) => (

@@ -1,20 +1,24 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { RefreshCw, Video, FileText, Download } from 'lucide-react';
 import { apiRequest } from '../../../lib/api';
+import { EmptyState, ErrorState } from '../../../components/shared/StateFeedback';
 
 export default function StudentMaterialsPage() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   const loadData = useCallback(async () => {
     setLoading(true);
+    setError('');
     try {
       const res = await apiRequest('/learning-materials');
       setItems(res?.items || []);
-    } catch {
-      setItems([]);
+    } catch (err) {
+      setError(err.message);
     } finally {
       setLoading(false);
     }
@@ -29,12 +33,14 @@ export default function StudentMaterialsPage() {
           <h1 className="text-2xl font-bold text-slate-900">Learning Materials</h1>
           <p className="text-sm text-slate-600">Published study files and recorded video lessons for your assigned batch.</p>
         </div>
-        <button type="button" onClick={loadData} className="inline-flex items-center gap-2 rounded-lg border bg-white px-3 py-2 text-sm"><RefreshCw className="h-4 w-4" /> Refresh</button>
+        <button type="button" disabled={loading} onClick={loadData} className="inline-flex items-center gap-2 rounded-lg border bg-white px-3 py-2 text-sm disabled:opacity-60"><RefreshCw className="h-4 w-4" /> Refresh</button>
       </div>
 
       <div className="rounded-xl border bg-white">
-        {loading ? <p className="p-6 text-sm text-slate-500">Loading materials...</p> : items.length === 0 ? (
-          <p className="p-6 text-sm text-slate-500">No published learning materials for your batch yet.</p>
+        {loading ? <p className="p-6 text-sm text-slate-500">Loading materials...</p> : error ? (
+          <ErrorState title="Couldn't load learning materials" message={error} onRetry={loadData} />
+        ) : items.length === 0 ? (
+          <EmptyState title="No published learning materials yet" description="Materials appear after your trainer publishes them for your batch. If you recently enrolled, check your batch assignment." action={<Link href="/student/batches" className="text-sm font-semibold text-[#0071BC] underline">Check my batches</Link>} />
         ) : (
           <div className="divide-y">
             {items.map((m) => (

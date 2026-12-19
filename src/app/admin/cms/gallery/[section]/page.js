@@ -1,5 +1,6 @@
 'use client';
 
+import { EmptyState, ErrorState } from '../../../../../components/shared/StateFeedback';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
@@ -28,6 +29,7 @@ export default function AdminCmsGallerySectionPage() {
   const [categories, setCategories] = useState([]);
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [toast, setToast] = useState({ type: '', message: '' });
 
   const [search, setSearch] = useState('');
@@ -55,6 +57,7 @@ export default function AdminCmsGallerySectionPage() {
 
   const loadData = useCallback(async () => {
     setLoading(true);
+    setLoadError('');
     try {
       const [catRes, itemRes] = await Promise.all([
         apiRequest('/cms/gallery-categories?limit=200'),
@@ -63,7 +66,7 @@ export default function AdminCmsGallerySectionPage() {
       setCategories((catRes?.items || []).filter((c) => (c.section || 'CAMPUS_LABS') === section));
       setItems((itemRes?.items || []).filter((i) => (i.section || 'CAMPUS_LABS') === section));
     } catch (err) {
-      showToast('error', err.message || 'Failed to load gallery data.');
+      setLoadError(err.message || 'Please try again.');
     } finally {
       setLoading(false);
     }
@@ -269,8 +272,10 @@ export default function AdminCmsGallerySectionPage() {
 
           {loading ? (
             <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-xs text-slate-500">Loading...</div>
+          ) : loadError ? (
+            <ErrorState title="Unable to load this list" message={loadError} onRetry={() => loadData()} />
           ) : filtered.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-xs text-slate-500">No gallery items found in {section}.</div>
+            <EmptyState title="No gallery items to display" description={items.length ? 'No photos match your filters. Clear your search or choose All categories and statuses.' : 'Select Add Gallery Item, upload a photo and publish it to show it in this section.'} />
           ) : (
             <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
               <table className="w-full text-left text-xs">

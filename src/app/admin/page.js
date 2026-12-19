@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { apiRequest } from '../../lib/api';
 import StatusBadge from '../../components/shared/StatusBadge';
+import { EmptyState } from '../../components/shared/StateFeedback';
 
 export default function AdminDashboardPage() {
   const [stats, setStats] = useState(null);
@@ -46,6 +47,14 @@ export default function AdminDashboardPage() {
   useEffect(() => {
     fetchStats();
   }, [fetchStats]);
+
+  const setupStep = stats?.activeCourses === 0
+    ? { label: 'Set up an LMS course', href: '/admin/courses', description: 'Create or activate a course, then create a batch for it.' }
+    : stats?.totalTrainers === 0
+      ? { label: 'Set up a trainer account', href: '/admin/users', description: 'Add or activate a trainer account so you can assign a trainer to a batch.' }
+      : stats?.activeBatches === 0
+        ? { label: 'Create or reopen a batch', href: '/admin/batches', description: 'Choose a course and trainer, then enroll students with their OTR numbers.' }
+        : null;
 
   const cards = [
     {
@@ -140,6 +149,14 @@ export default function AdminDashboardPage() {
         </div>
       )}
 
+      {!loading && !error && setupStep && (
+        <EmptyState
+          title="Set up the LMS"
+          description={setupStep.description}
+          action={<Link href={setupStep.href} className="text-sm font-semibold text-[#0071BC] underline">{setupStep.label}</Link>}
+        />
+      )}
+
       {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         {cards.map((c, idx) => (
@@ -212,7 +229,7 @@ export default function AdminDashboardPage() {
           <Activity className="w-4 h-4 text-[#0071BC]" />
           <h2 className="text-sm font-bold text-[#2E3192]">Recent Platform Activity</h2>
         </div>
-        {audits.length === 0 ? (
+        {loading ? <p className="text-xs text-slate-500">Loading recent activity...</p> : error ? null : audits.length === 0 ? (
           <p className="text-xs text-slate-500">No recent audit logs recorded yet.</p>
         ) : (
           <div className="overflow-x-auto">

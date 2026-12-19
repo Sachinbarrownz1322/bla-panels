@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import BrandLoader from '../../../components/shared/BrandLoader';
+import { ErrorState } from '../../../components/shared/StateFeedback';
 import {
   Image as ImageIcon,
   Layers,
@@ -45,8 +46,10 @@ export default function WebsiteCmsHubPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    Promise.all([apiRequest('/auth/me'), apiRequest('/cms/overview')])
+  const loadOverview = useCallback(() => {
+    setLoading(true);
+    setError('');
+    return Promise.all([apiRequest('/auth/me'), apiRequest('/cms/overview')])
       .then(([meRes, cmsRes]) => {
         setMe(meRes.user);
         setModules(cmsRes.modules || []);
@@ -55,8 +58,10 @@ export default function WebsiteCmsHubPage() {
       .catch((err) => setError(err.message))
       .finally(() => setLoading(false));
   }, []);
+  useEffect(() => { loadOverview(); }, [loadOverview]);
 
   const isSuperAdmin = me?.roleName === 'SUPER_ADMIN';
+  const needsPublishing = !loading && !error && modules.length > 0 && modules.every((module) => module.published === 0);
 
   return (
     <div className="p-6 space-y-6">
@@ -86,8 +91,16 @@ export default function WebsiteCmsHubPage() {
         </div>
       </div>
 
-      {error && (
-        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs">{error}</div>
+      {error && <ErrorState title="Couldn't load the CMS overview" message={error} onRetry={loadOverview} />}
+      {needsPublishing && (
+        <section className="rounded-2xl border border-sky-200 bg-sky-50 p-5 text-sm text-slate-700">
+          <h2 className="font-bold text-[#2E3192]">Set up your website content</h2>
+          <ol className="mt-2 list-decimal space-y-1 pl-5">
+            <li>Review your contact details and logo in <Link href="/admin/cms/settings" className="font-semibold underline">Website Settings</Link>.</li>
+            <li>Upload real photos and documents in the <Link href="/admin/cms/media" className="font-semibold underline">Media Library</Link>.</li>
+            <li>Open a module below, create or review a draft, then publish it to make it visible on the website.</li>
+          </ol>
+        </section>
       )}
 
       {/* Quick Global Actions */}
@@ -102,7 +115,7 @@ export default function WebsiteCmsHubPage() {
             </div>
             <div>
               <h2 className="text-sm font-bold text-[#2E3192]">Media Library</h2>
-              <p className="text-xs text-slate-500">{mediaCount} uploaded asset(s)</p>
+              <p className="text-xs text-slate-500">{loading || error ? 'Upload and manage assets' : `${mediaCount} uploaded asset(s)`}</p>
             </div>
           </div>
           <ArrowRight className="w-4 h-4 text-slate-400" />
@@ -148,7 +161,7 @@ export default function WebsiteCmsHubPage() {
         <div className="py-10 flex justify-center">
           <BrandLoader size="md" label="Loading CMS modules..." />
         </div>
-      ) : (
+      ) : !error && (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {modules.map((m) => {
             const meta = MODULE_META[m.key] || { icon: <Layers className="w-5 h-5" />, desc: '' };

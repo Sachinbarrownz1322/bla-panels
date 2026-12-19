@@ -267,6 +267,11 @@ export default function ExamRunnerPage() {
               </span>
             </div>
           </div>
+          {result.certificateId && (
+            <Link href="/student/certificates" className="block rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-semibold text-emerald-800">
+              Certificate issued. Open My Certificates
+            </Link>
+          )}
           <Link
             href="/student/assessments"
             className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#2E3192] hover:bg-[#0071BC] text-white text-xs font-semibold transition"

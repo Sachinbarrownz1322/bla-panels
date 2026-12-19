@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Save, RefreshCw, CheckCircle2 } from 'lucide-react';
 import { apiRequest } from '../../../../lib/api';
+import { ErrorState, LoadingState } from '../../../../components/shared/StateFeedback';
 
 const SECTION_DEFS = [
   {
@@ -164,14 +165,17 @@ export default function CmsSectionsPage() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState('');
+  const [loadError, setLoadError] = useState('');
+  const [saveError, setSaveError] = useState('');
 
   const loadSections = useCallback(async () => {
     setLoading(true);
+    setLoadError('');
     try {
       const res = await apiRequest('/cms/sections');
       setSections(res?.sections || {});
-    } catch {
-      // ignore
+    } catch (err) {
+      setLoadError(err.message);
     } finally {
       setLoading(false);
     }
@@ -198,6 +202,7 @@ export default function CmsSectionsPage() {
     e.preventDefault();
     setSaving(true);
     setMsg('');
+    setSaveError('');
     try {
       await apiRequest(`/cms/sections/${activeKey}`, {
         method: 'PUT',
@@ -205,7 +210,7 @@ export default function CmsSectionsPage() {
       });
       setMsg(`${activeDef.label} saved successfully.`);
     } catch (err) {
-      setMsg(err?.message || 'Failed to save.');
+      setSaveError(err?.message || 'Failed to save.');
     } finally {
       setSaving(false);
     }
@@ -224,12 +229,13 @@ export default function CmsSectionsPage() {
             <p className="text-xs text-slate-500">Edit website headings, text, FAQs, and policy pages in a structured way.</p>
           </div>
         </div>
-        <button type="button" onClick={loadSections} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
+        <button type="button" onClick={loadSections} disabled={loading || saving} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">
           <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
           Refresh
         </button>
       </div>
 
+      {saveError && <ErrorState title="Couldn't save this section" message={saveError} />}
       {msg && (
         <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-xs font-semibold text-emerald-800">
           <CheckCircle2 className="h-4 w-4" />
@@ -237,6 +243,9 @@ export default function CmsSectionsPage() {
         </div>
       )}
 
+      {loading ? <LoadingState message="Loading page sections..." /> : loadError ? (
+        <ErrorState title="Couldn't load page sections" message={loadError} onRetry={loadSections} />
+      ) : (
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-4">
         <div className="space-y-2 rounded-xl border border-slate-200 bg-white p-3">
           {SECTION_DEFS.map((def) => (
@@ -246,6 +255,7 @@ export default function CmsSectionsPage() {
               onClick={() => {
                 setActiveKey(def.key);
                 setMsg('');
+                setSaveError('');
               }}
               className={`w-full rounded-lg px-3 py-2.5 text-left text-xs font-semibold transition ${
                 activeKey === def.key ? 'bg-[#2E3192] text-white' : 'text-slate-700 hover:bg-slate-100'
@@ -258,6 +268,9 @@ export default function CmsSectionsPage() {
 
         <form onSubmit={handleSave} className="lg:col-span-3 space-y-4 rounded-xl border border-slate-200 bg-white p-6">
           <h2 className="text-base font-bold text-slate-900 border-b border-slate-200 pb-3">{activeDef.label}</h2>
+          {Object.keys(currentData).length === 0 && (
+            <p className="rounded-lg bg-sky-50 p-3 text-xs text-sky-900">This section has no saved content. Fill in the fields you want to configure and select Save Section.</p>
+          )}
           {activeDef.fields.map((f) => (
             <div key={f.name}>
               <label className="block text-xs font-semibold text-slate-700 mb-1">{f.label}</label>
@@ -288,6 +301,7 @@ export default function CmsSectionsPage() {
           </div>
         </form>
       </div>
+      )}
     </div>
   );
 }

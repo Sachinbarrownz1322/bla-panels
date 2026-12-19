@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 
 export const CERTIFICATE_WIDTH = 1123;
@@ -98,9 +98,9 @@ function formatDate(d) {
   if (!d) return '';
   const dt = new Date(typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) ? `${d}T00:00:00.000Z` : d);
   if (Number.isNaN(dt.getTime())) return String(d);
-  const dd = String(dt.getDate()).padStart(2, '0');
-  const mm = String(dt.getMonth() + 1).padStart(2, '0');
-  const yyyy = dt.getFullYear();
+  const dd = String(dt.getUTCDate()).padStart(2, '0');
+  const mm = String(dt.getUTCMonth() + 1).padStart(2, '0');
+  const yyyy = dt.getUTCFullYear();
   return `${dd}-${mm}-${yyyy}`;
 }
 
@@ -150,7 +150,22 @@ export default function CertificateTemplate({
   theme = {},
   className = '',
 }) {
+  const ids = useId();
+  const bodyRef = useRef(null);
+  const bodyFrameRef = useRef(null);
+  const [bodyScale, setBodyScale] = useState(1);
   const [qrDataUrl, setQrDataUrl] = useState('');
+
+  useEffect(() => {
+    const body = bodyRef.current;
+    const frame = bodyFrameRef.current;
+    const fit = () => setBodyScale(Math.min(1, frame.clientHeight / Math.max(1, body.offsetHeight)));
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(body);
+    observer.observe(frame);
+    return () => observer.disconnect();
+  }, []);
 
   const primary = theme.primary || '#004AAD';
   const secondary = theme.secondary || '#0071BC';
@@ -159,11 +174,11 @@ export default function CertificateTemplate({
 
   const certId = data.certificateId || '';
 
-  const subtitle = data.subtitle || TYPE_SUBTITLES[data.certificateType] || 'OF COMPLETION';
-  const certTypeLabel = String(data.certificateType || 'TRAINING_COMPLETION').replace(/_/g, ' ');
+  const heading = data.title || data.heading || 'CERTIFICATE';
+  const subtitle = data.subtitle || (heading.toUpperCase() === 'CERTIFICATE' ? TYPE_SUBTITLES[data.certificateType] : '');
   const studentName = data.studentName || '';
   const studentStream = data.studentStream || '';
-  const studentCollege = data.studentCollege || data.institutionName || '';
+  const studentCollege = data.studentCollege || '';
   const courseTitle = data.courseTitle || data.course?.title || '';
   const duration = data.duration || '';
   const startDate = formatDate(data.trainingStartDate);
@@ -173,7 +188,7 @@ export default function CertificateTemplate({
   const isTraining = !data.certificateType || data.certificateType === 'TRAINING_COMPLETION';
   const isInternship = data.certificateType === 'INTERNSHIP';
   const eventName = event.assessmentName || event.workshopName || event.seminarName || event.eventTopic || event.eventName || '';
-  const bodyWording = data.mainWording || (isTraining
+  const bodyWording = data.mainWording || data.completionStatement || data.statement || (isTraining
     ? `for successfully completing the ${courseTitle || 'training'} training program conducted by ${data.organizationName || 'Barrownz Learning Academy'}.${duration || (startDate && endDate) ? ` The training program was completed${duration ? ` over a duration of ${duration}` : ''}${startDate && endDate ? `, from ${startDate} to ${endDate}` : ''}.` : ''}`
     : isInternship
       ? `for successfully completing the internship${courseTitle ? ` in ${courseTitle}` : ''}${duration ? ` with a duration of ${duration}` : ''}, conducted by ${data.organizationName || 'Barrownz Learning Academy'}${startDate ? ` from ${startDate}` : ''}${endDate ? ` to ${endDate}` : ''}.`
@@ -191,33 +206,23 @@ export default function CertificateTemplate({
                   ? `in recognition of the verified achievement${eventName ? ` in ${eventName}` : ''}${event.eventDate ? ` on ${formatDate(event.eventDate)}` : ''}.`
                   : `for participating in ${eventName || 'the event'}${event.eventDate ? ` on ${formatDate(event.eventDate)}` : ''}.`);
 
-  const qrPayloadText = data.verificationUrl || [
-    'BARROWNZ LEARNING ACADEMY',
-    'OFFICIAL CERTIFICATE RECORD',
-    `Certificate ID: ${certId}`,
-    studentName ? `Name: ${studentName}` : null,
-    studentStream || studentCollege
-      ? `Academic: ${[studentStream, studentCollege].filter(Boolean).join(' - ')}`
-      : null,
-    `Type: ${certTypeLabel}`,
-    isTraining && courseTitle ? `Course: ${courseTitle}` : null,
-    data.duration ? `Duration: ${data.duration}` : null,
-    data.trainingStartDate || data.trainingEndDate ? `Period: ${startDate} to ${endDate}` : null,
-    issueDate ? `Issue Date: ${issueDate}` : null,
-    ...Object.entries(event).filter(([, value]) => String(value || '').trim()).map(([key, value]) => `${key}: ${value}`),
-    '',
-    'For verification or queries, contact:',
-    'Barrownz Learning Academy (HR / Admin)',
-    'www.barrownzlearning.com',
-  ]
-    .filter((line) => line !== null)
-    .join('\n');
+  const detailFields = [
+    ['score', 'Score', event.score], ['grade', 'Grade', event.grade || (!event.score ? data.gradeOrScore : '')],
+    ['rank', 'Rank', event.rank], ['achievement', 'Achievement', event.achievement],
+    ['eventTopic', 'Topic', event.eventTopic === eventName ? '' : event.eventTopic],
+    ['eventVenue', 'Venue', event.eventVenue], ['eventDuration', 'Duration', event.eventDuration],
+    ['trainerName', 'Trainer', event.trainerName], ['speakerName', 'Speaker', event.speakerName],
+  ].filter(([, , value]) => typeof value === 'string' && value.trim());
+
+  const qrPayloadText = data.statusLabel ? '' : data.verificationUrl;
 
   useEffect(() => {
     let active = true;
+    setQrDataUrl('');
+    if (!qrPayloadText) return;
     QRCode.toDataURL(qrPayloadText, {
-      width: 180,
-      margin: 1,
+      width: 256,
+      margin: 4,
       errorCorrectionLevel: 'M',
       color: { dark: '#0f172a', light: '#ffffff' },
     })
@@ -232,6 +237,7 @@ export default function CertificateTemplate({
 
   return (
     <div
+      data-verification-url={qrPayloadText || undefined}
       className={`relative overflow-hidden select-none ${className}`}
       style={{
         width: CERTIFICATE_WIDTH,
@@ -248,7 +254,7 @@ export default function CertificateTemplate({
         style={{ position: 'absolute', inset: 0, pointerEvents: 'none' }}
       >
         <defs>
-          <linearGradient id="blaHeaderGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+          <linearGradient id={ids + "-header"} x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" stopColor={primary} />
             <stop offset="100%" stopColor={secondary} />
           </linearGradient>
@@ -256,7 +262,7 @@ export default function CertificateTemplate({
         <polygon points="0,150 360,260 0,415" fill="#cbd5e1" opacity="0.55" />
         <polygon points="1123,150 763,260 1123,415" fill="#cbd5e1" opacity="0.55" />
         <polygon points="0,0 1123,0 1123,182 561.5,316 0,182" fill={accent} />
-        <polygon points="0,0 1123,0 1123,166 561.5,296 0,166" fill="url(#blaHeaderGrad)" />
+        <polygon points="0,0 1123,0 1123,166 561.5,296 0,166" fill={"url(#" + ids + "-header)"} />
       </svg>
 
       {/* Crisp Double-Line Designer Border Frame */}
@@ -312,9 +318,9 @@ export default function CertificateTemplate({
         style={{
           position: 'relative',
           zIndex: 30,
-          display: 'flex',
-          alignItems: 'flex-start',
-          justifyContent: 'space-between',
+          display: 'grid',
+          gridTemplateColumns: '210px minmax(0, 1fr) 210px',
+          alignItems: 'start',
           padding: '28px 46px 0 42px',
         }}
       >
@@ -339,22 +345,23 @@ export default function CertificateTemplate({
         </div>
 
         {/* Top-Center Title */}
-        <div style={{ textAlign: 'center', paddingTop: 4, flex: 1, paddingLeft: 12, paddingRight: 12 }}>
+        <div style={{ textAlign: 'center', paddingTop: 4, paddingLeft: 12, paddingRight: 12 }}>
           <h1
             style={{
-              fontSize: (data.title || data.heading || 'CERTIFICATE').length > 14 ? 32 : 44,
+              fontSize: heading.length > 52 ? 24 : heading.length > 24 ? 32 : 44,
+              overflowWrap: 'anywhere',
               fontWeight: 700,
               fontFamily: 'Georgia, "Times New Roman", serif',
-              letterSpacing: (data.title || data.heading || 'CERTIFICATE').length > 14 ? '0.12em' : '0.2em',
+              letterSpacing: heading.length > 24 ? '0.06em' : '0.12em',
               color: '#ffffff',
               lineHeight: 1.15,
               margin: 0,
               textShadow: '0 2px 6px rgba(0, 0, 0, 0.28)',
             }}
           >
-            {data.title || data.heading || 'CERTIFICATE'}
+            {heading}
           </h1>
-          <div
+          {subtitle && <div
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -377,7 +384,7 @@ export default function CertificateTemplate({
               {subtitle}
             </p>
             <span style={{ width: 28, height: 1.5, backgroundColor: accent, opacity: 0.85 }} />
-          </div>
+          </div>}
         </div>
 
         {/* Top-Right 4 Accreditation Logos */}
@@ -437,114 +444,31 @@ export default function CertificateTemplate({
         </div>
       </div>
 
-      {/* Body Content pinned cleanly below Gold Medal */}
-      <div
-        style={{
-          position: 'absolute',
-          left: 72,
-          right: 72,
-          top: 356,
-          zIndex: 20,
-          textAlign: 'center',
-        }}
-      >
-        <p
-          style={{
-            fontSize: 24,
-            fontStyle: 'italic',
-            fontWeight: 700,
-            letterSpacing: '0.04em',
-            color: accent,
-            fontFamily: 'Georgia, "Times New Roman", serif',
-            margin: 0,
-          }}
-        >
-          “Educate-Innovate-Connect-Inspire”
-        </p>
-
-        <div
-          style={{
-            marginTop: 18,
-            fontSize: 16.5,
-            lineHeight: 2.1,
-            color: '#334155',
-            maxWidth: 920,
-            marginLeft: 'auto',
-            marginRight: 'auto',
-            wordBreak: 'break-word',
-          }}
-        >
-          <span>{data.introductoryStatement || 'This certificate is proudly presented to'} </span>
-          <span
-            style={{
-              display: 'inline-block',
-            minWidth: 0,
-            padding: '0 8px',
-            fontSize: 24,
-              fontWeight: 700,
-              color: '#0f172a',
-              letterSpacing: '0.02em',
-            }}
-          >
-            {studentName}
-          </span>
-          {(isTraining || isInternship) && studentStream && (
-            <>
-              <span>, a Student of </span>
-              <span
-                style={{
-                  display: 'inline-block',
-                  minWidth: 90,
-                  borderBottom: '1px solid #334155',
-                  padding: '0 10px',
-                  fontWeight: 600,
-                  color: '#0f172a',
-                }}
-              >
-                {studentStream}
-              </span>
-            </>
+      <div ref={bodyFrameRef} style={{ position: 'absolute', left: 77, right: 77, top: 351, bottom: 157, zIndex: 20, display: 'flex', alignItems: 'center' }}>
+        <div ref={bodyRef} data-certificate-body style={{ width: '100%', textAlign: 'center', overflowWrap: 'anywhere', transform: 'scale(' + bodyScale + ')', transformOrigin: 'center' }}>
+          {data.statusLabel && <p style={{ margin: '0 0 8px', color: '#9f1239', fontSize: 14, fontWeight: 800, letterSpacing: '0.2em' }}>{data.statusLabel}</p>}
+          {data.slogan && <p style={{ margin: '0 0 10px', color: primary, fontFamily: 'Georgia, serif', fontSize: 19, fontStyle: 'italic' }}>{data.slogan}</p>}
+          <p style={{ margin: 0, color: '#475569', fontSize: 17, lineHeight: 1.35 }}>{data.introductoryStatement || 'This certificate is presented to'}</p>
+          {!data.introductoryStatement?.includes(studentName) && (
+            <p data-certificate-recipient style={{ margin: '6px 0', color: '#0f172a', fontFamily: 'Georgia, serif', fontWeight: 700, fontSize: studentName.length > 65 ? 32 : 43, lineHeight: 1.12 }}>{studentName}</p>
           )}
-          {(isTraining || isInternship) && studentCollege && (
-            <>
-              <span>{studentStream ? ' at ' : ', a Student at '}</span>
-              <span
-                style={{
-                  display: 'inline-block',
-                  minWidth: 210,
-                  borderBottom: '1px solid #334155',
-                  padding: '0 12px',
-                  fontWeight: 600,
-                  color: '#0f172a',
-                }}
-              >
-                {studentCollege}
-              </span>
-            </>
-          )}
-          <div style={{ marginTop: 12, fontSize: 21, lineHeight: 1.55, fontWeight: 500, color: '#1e293b' }}>{bodyWording}</div>
-          {[
-            ['Score', event.score], ['Grade', event.grade || data.gradeOrScore], ['Rank', event.rank], ['Achievement', event.achievement],
-          ].filter(([, value]) => String(value || '').trim()).length > 0 && <div style={{ marginTop: 14, display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: 20, fontSize: 14, color: '#334155' }}>
-            {[['Score', event.score], ['Grade', event.grade || data.gradeOrScore], ['Rank', event.rank], ['Achievement', event.achievement]].filter(([, value]) => String(value || '').trim()).map(([label, value]) => <span key={label}><b>{label}:</b> {value}</span>)}
+          {(studentStream || studentCollege) && <p style={{ margin: '3px 0 0', color: '#475569', fontSize: 15 }}>{[studentStream, studentCollege].filter(Boolean).join(' | ')}</p>}
+          <p style={{ margin: '12px auto 0', maxWidth: 875, color: '#1e293b', fontSize: 19, fontWeight: 500, lineHeight: 1.4 }}>{bodyWording}</p>
+          {detailFields.length > 0 && <div style={{ marginTop: 10, display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: '4px 18px', color: '#475569', fontSize: 14, lineHeight: 1.3 }}>
+            {detailFields.map(([key, label, value]) => <span key={key} style={{ maxWidth: '100%' }}><strong>{data.optionalFieldLabels?.[key] || label}:</strong> {value}</span>)}
           </div>}
-          {!isTraining && [
-            ['Topic', event.eventTopic], ['Venue', event.eventVenue], ['Duration', event.eventDuration], ['Trainer', event.trainerName], ['Speaker', event.speakerName],
-          ].filter(([, value]) => String(value || '').trim()).length > 0 && <div style={{ marginTop: 12, display: 'flex', justifyContent: 'center', flexWrap: 'wrap', gap: '6px 20px', fontSize: 13, color: '#475569' }}>
-            {[['Topic', event.eventTopic], ['Venue', event.eventVenue], ['Duration', event.eventDuration], ['Trainer', event.trainerName], ['Speaker', event.speakerName]].filter(([, value]) => String(value || '').trim()).map(([label, value]) => <span key={label}><b>{label}:</b> {value}</span>)}
-          </div>}
+          {data.closingMessage && <p style={{ margin: '11px 0 0', fontSize: 15, lineHeight: 1.35, fontWeight: 600, color: '#1e293b' }}>{data.closingMessage}</p>}
+          {[...(Array.isArray(data.optionalTextBlocks) ? data.optionalTextBlocks : []), data.footerText].filter((line) => typeof line === 'string' && line.trim()).map((line, index) => (
+            <p key={index} style={{ margin: '4px 0 0', color: '#475569', fontSize: 13, lineHeight: 1.3 }}>{line}</p>
+          ))}
         </div>
-
-        <p style={{ fontSize: 16, fontWeight: 700, color: '#0f172a', marginTop: 18 }}>
-          {data.closingMessage || ''}
-        </p>
       </div>
 
       {/* Footer: Issue Date | Certificate ID + QR | Stamp + Signature */}
       <div
         style={{
           position: 'absolute',
-          bottom: 34,
+          bottom: 44,
           left: 64,
           right: 72,
           zIndex: 20,
@@ -578,6 +502,7 @@ export default function CertificateTemplate({
                 paddingBottom: 4,
                 fontSize: 14,
                 fontFamily: 'monospace',
+                overflowWrap: 'anywhere',
                 fontWeight: 700,
                 color: '#1e293b',
               }}
@@ -588,11 +513,12 @@ export default function CertificateTemplate({
           </div>
           {qrDataUrl && (
             <img
+              data-certificate-qr
               src={qrDataUrl}
               alt="Verification QR"
               style={{
-                width: 60,
-                height: 60,
+                width: 90,
+                height: 90,
                 border: '1px solid #cbd5e1',
                 backgroundColor: '#ffffff',
                 padding: 2,
@@ -605,42 +531,19 @@ export default function CertificateTemplate({
         {/* Bottom-Right Stamp & Signature */}
         <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', alignItems: 'center', width: 170 }}>
           <img
-            src="/images/certificate/stamp-signature.png"
+            src={/^https?:\/\/|^\/(?!\/)/i.test(data.signatureUrl || "") ? data.signatureUrl : "/images/certificate/stamp-signature.png"}
             alt="Barrownz Pearl Web Private Limited Stamp & Signature"
-            style={{ width: 108, height: 108, objectFit: 'contain', marginBottom: -26, pointerEvents: 'none' }}
+            style={{ width: 88, height: 88, objectFit: 'contain', marginBottom: 2, pointerEvents: 'none' }}
           />
           <div style={{ width: '100%', borderTop: '1px solid #334155', paddingTop: 5, textAlign: 'center' }}>
-            <p style={{ fontSize: 13, fontWeight: 700, color: '#1e293b', margin: 0 }}>{data.signatureDesignation || 'Signature'}</p>
+            <p style={{ fontSize: 13, fontWeight: 700, color: '#1e293b', margin: 0 }}>{data.signatureDesignation || data.signatoryName || 'Authorized Signatory'}</p>
           </div>
         </div>
       </div>
 
-      {/* Vertical Website URL on Right Edge (SVG text for exact html2canvas rendering) */}
-      <svg
-        viewBox="0 0 24 220"
-        style={{
-          position: 'absolute',
-          right: 3,
-          bottom: 24,
-          width: 20,
-          height: 185,
-          zIndex: 20,
-          pointerEvents: 'none',
-        }}
-      >
-        <text
-          x="14"
-          y="210"
-          fill="#334155"
-          fontSize="12"
-          fontWeight="600"
-          fontFamily="Segoe UI, system-ui, sans-serif"
-          letterSpacing="0.8"
-          transform="rotate(-90 14 210)"
-        >
-          {data.websiteUrl || data.websiteText || 'www.barrownzlearning.com'}
-        </text>
-      </svg>
+      <p style={{ position: 'absolute', bottom: 26, left: 72, right: 72, zIndex: 20, textAlign: 'center', margin: 0, fontSize: 10, color: '#475569' }}>
+        {data.websiteUrl || data.websiteText || 'www.barrownzlearning.com'}
+      </p>
     </div>
   );
 }

@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Plus, Trash2, Eye, HelpCircle, CheckCircle2, Clock, AlertTriangle, X, LayoutGrid, List, Search, Pencil, Link2, Copy, Power } from 'lucide-react';
 import { apiRequest, PANELS_BASE_URL } from '../../lib/api';
 import BrandLoader from '../shared/BrandLoader';
+import { EmptyState, ErrorState } from '../shared/StateFeedback';
 
 const STATUS_BADGE = {
   DRAFT: 'bg-slate-100 text-slate-700',
@@ -18,6 +19,7 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
   const [courses, setCourses] = useState([]);
   const [batches, setBatches] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [viewMode, setViewMode] = useState('GRID'); // 'GRID' | 'LIST'
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
@@ -101,8 +103,9 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
   const [shareModal, setShareModal] = useState(null);
   const [availabilityConfirm, setAvailabilityConfirm] = useState(null);
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setLoading(true);
+    setLoadError('');
     try {
       const [assRes, courseRes, batchRes] = await Promise.all([
         apiRequest('/assessments'),
@@ -113,15 +116,18 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
       setCourses(courseRes.courses || []);
       setBatches(batchRes.batches || []);
     } catch (err) {
-      setError(err.message);
+      setLoadError(err.message);
     } finally {
       setLoading(false);
     }
-  };
+  }, [role]);
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [loadData]);
+
+  const trainerHasCourse = batches.some((batch) => courses.some((course) => String(course._id) === String(batch.course?._id || batch.course)));
+  const needsTrainerSetup = role === 'TRAINER' && !trainerHasCourse;
 
   const handleCreate = async (e) => {
     e.preventDefault();
@@ -405,12 +411,13 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
             </button>
           </div>
           <button
+            disabled={loading || Boolean(loadError) || needsTrainerSetup}
             onClick={() => {
               const nextNum = String(assessments.length + 101).padStart(4, '0');
               setForm((prev) => ({ ...prev, code: prev.code || `BLA${nextNum}` }));
               setShowCreate(true);
             }}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#2E3192] hover:bg-[#0071BC] text-white text-xs font-semibold transition shadow-sm"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#2E3192] hover:bg-[#0071BC] text-white text-xs font-semibold transition shadow-sm disabled:opacity-60"
           >
             <Plus className="w-4 h-4" />
             <span>New Assessment</span>
@@ -488,10 +495,15 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
         </div>
       )}
 
+      {!loading && !loadError && needsTrainerSetup && (
+        <EmptyState title="A batch with an LMS course is required" description="Ask an admin to assign you to a batch linked to an LMS course before creating an assessment." />
+      )}
       {loading ? (
         <div className="py-10 flex justify-center">
           <BrandLoader size="md" label="Loading assessments..." />
         </div>
+      ) : loadError ? (
+        <ErrorState title="Couldn't load assessments" message={loadError} onRetry={loadData} />
       ) : (() => {
         const filteredAssessments = assessments.filter((a) => {
           if (statusFilter !== 'ALL' && a.status !== statusFilter) return false;
@@ -504,11 +516,12 @@ export default function AssessmentManager({ role = 'ADMIN' }) {
           );
         });
         if (filteredAssessments.length === 0) {
+          if (needsTrainerSetup && assessments.length === 0) return null;
           return (
             <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-2">
               <HelpCircle className="w-8 h-8 text-slate-300 mx-auto" />
               <p className="text-sm font-semibold text-slate-700">No assessments found</p>
-              <p className="text-xs text-slate-500">Click &quot;New Assessment&quot; or adjust your filters.</p>
+              <p className="text-xs text-slate-500">{assessments.length ? 'Clear your search or choose All statuses.' : 'Select New Assessment to create a draft. Add questions before making it available to students.'}</p>
             </div>
           );
         }

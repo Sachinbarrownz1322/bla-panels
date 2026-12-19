@@ -9,22 +9,12 @@ import CertificateTemplate, {
 } from '../../../components/certificates/CertificateTemplate';
 import { buildCertificateFilename, downloadCertificatePdf } from '../../../lib/certificatePdf';
 
-const CERTIFICATE_TYPES = [
-  { value: 'TRAINING_COMPLETION', label: 'Training Completion' },
-  { value: 'INTERNSHIP', label: 'Internship' },
-  { value: 'WORKSHOP', label: 'Workshop' },
-  { value: 'INDUSTRIAL_VISIT', label: 'Industrial Visit' },
-  { value: 'MERIT', label: 'Merit' },
-];
+import CertificatePreviewDialog from '../../../components/certificates/CertificatePreviewDialog';
+import CertificateEventFields, { CERTIFICATE_TYPES, isTrainingCertificate } from '../../../components/certificates/CertificateEventFields';
+import { certificatePresentation, resolveTemplatePreview } from '../../../lib/certificatePresentation';
+import { ErrorState } from '../../../components/shared/StateFeedback';
 
 const DEFAULT_THEME = CERTIFICATE_THEME_PRESETS[0].theme;
-
-function sanitizeFilenamePart(val) {
-  return String(val || 'Unknown')
-    .trim()
-    .replace(/[^a-zA-Z0-9_-]+/g, '_')
-    .replace(/^_+|_+$/g, '') || 'Unknown';
-}
 
 export default function HRCertificatesPage() {
   const [students, setStudents] = useState([]);
@@ -33,21 +23,13 @@ export default function HRCertificatesPage() {
   const [certificates, setCertificates] = useState([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
-  const [manualModeEnabled, setManualModeEnabled] = useState(true);
-
-  useEffect(() => {
-    apiRequest('/certificates/admin-settings')
-      .then((res) => {
-        if (res?.settings && typeof res.settings.manualStudentCertificateEnabled === 'boolean') {
-          setManualModeEnabled(res.settings.manualStudentCertificateEnabled);
-        }
-      })
-      .catch(() => {});
-  }, []);
+  const [settings, setSettings] = useState(null);
+  const [loadError, setLoadError] = useState('');
+  const manualModeEnabled = settings?.manualStudentCertificateEnabled === true;
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
 
-  const [entryMode, setEntryMode] = useState('manual'); // 'select' | 'manual'
+  const [entryMode, setEntryMode] = useState('select');
   const [selectedPreset, setSelectedPreset] = useState(CERTIFICATE_THEME_PRESETS[0].id);
   const [theme, setTheme] = useState({ ...DEFAULT_THEME });
   const [otpSending, setOtpSending] = useState(false);
@@ -77,6 +59,7 @@ export default function HRCertificatesPage() {
     courseId: '',
     courseTitle: '',
     otp: '',
+    eventData: {},
     certificateType: 'TRAINING_COMPLETION',
     trainingStartDate: '',
     trainingEndDate: '',
@@ -92,19 +75,23 @@ export default function HRCertificatesPage() {
 
   const loadData = async (includeDel = showDeleted) => {
     setLoading(true);
+    setLoadError('');
     try {
-      const [meRes, studRes, courseRes, certRes] = await Promise.all([
-        apiRequest('/auth/me').catch(() => null),
+      const [meRes, studRes, courseRes, certRes, settingsRes] = await Promise.all([
+        apiRequest('/auth/me'),
         apiRequest('/certificates/students'),
         apiRequest('/courses'),
         apiRequest(`/certificates${includeDel ? '?includeDeleted=true' : ''}`),
+        apiRequest('/certificates/admin-settings'),
       ]);
+      setSettings(settingsRes.settings);
+      if (!settingsRes.settings?.manualStudentCertificateEnabled) setEntryMode('select');
       if (meRes?.user?.roleName) setUserRole(meRes.user.roleName);
       setStudents(studRes.students || []);
       setCourses(courseRes.courses || []);
       setCertificates(certRes.certificates || []);
     } catch (err) {
-      setError(err.message || 'Failed to load certificate data');
+      setLoadError(err.message || 'Failed to load certificate data');
     } finally {
       setLoading(false);
     }
@@ -126,16 +113,13 @@ export default function HRCertificatesPage() {
 
   const selectedStudent = students.find((s) => s._id === form.studentId);
   const selectedCourse = courses.find((c) => c._id === form.courseId);
+  const isTraining = isTrainingCertificate(form.certificateType);
+  const graded = ['ACHIEVEMENT', 'MERIT'].includes(form.certificateType);
 
-  const triggerLocalPdfDownload = async (cert, studentObj, courseObj) => {
-    const filename = buildCertificateFilename(cert, studentObj);
-    setPrintCert({
-      ...(cert.templateConfig || {}),
-      ...cert,
-      courseTitle: courseObj?.title || cert.course?.title || cert.courseTitle || 'Course',
-      theme: cert.themeConfig || theme,
-    });
-    setPrintPdfJob({ filename });
+  const triggerLocalPdfDownload = (cert, studentObj) => {
+    if (cert.isDeleted || cert.isRevoked || printPdfJob) return;
+    setPrintCert(certificatePresentation(cert));
+    setPrintPdfJob({ filename: buildCertificateFilename(cert, studentObj) });
   };
 
   useEffect(() => {
@@ -146,11 +130,14 @@ export default function HRCertificatesPage() {
       if (!active) return;
       try {
         const el = document.getElementById('hr-print-certificate-inner');
-        await downloadCertificatePdf(el, printPdfJob.filename);
+        await downloadCertificatePdf(el?.firstElementChild, printPdfJob.filename);
       } catch (err) {
         setError(err.message || 'Failed to generate PDF');
       } finally {
-        setPrintPdfJob(null);
+        if (active) {
+          setPrintPdfJob(null);
+          setPrintCert(null);
+        }
       }
     };
     generate();
@@ -164,6 +151,8 @@ export default function HRCertificatesPage() {
       setError('Please enter or select a student email to send OTP.');
       return;
     }
+    setOtpVerified(false);
+    setForm((current) => ({ ...current, otp: '' }));
     setError('');
     setOtpSentMsg('');
     setOtpModalError('');
@@ -229,48 +218,44 @@ export default function HRCertificatesPage() {
     setError('');
     setMsg('');
 
+    if (submitting || loading || loadError) return;
+    const manual = entryMode === 'manual';
+    if (manual && !manualModeEnabled) {
+      setError('Ask an admin to enable Manual Student Entry or select a registered student.');
+      return;
+    }
+    if (!manual && (!selectedStudent || (isTraining && !selectedCourse))) {
+      setError(isTraining ? 'Select a registered student and LMS course.' : 'Select a registered student.');
+      return;
+    }
     const payload = {
       certificateId: form.certificateId.trim() || undefined,
       certificateType: form.certificateType,
-      gradeOrScore: form.gradeOrScore,
+      gradeOrScore: graded ? form.gradeOrScore : '',
       issueDate: form.issueDate,
-      trainingStartDate: form.trainingStartDate || null,
-      trainingEndDate: form.trainingEndDate || null,
-      duration: form.duration,
+      trainingStartDate: isTraining ? form.trainingStartDate || undefined : undefined,
+      trainingEndDate: isTraining ? form.trainingEndDate || undefined : undefined,
+      duration: isTraining ? form.duration : '',
+      eventData: form.eventData,
       themeConfig: theme,
-      templateConfig: {
-        studentStream: form.studentStream.trim(),
-        studentCollege: form.studentCollege.trim(),
-      },
-      otp: form.otp || undefined,
-      allowAdditional,
+      templateConfig: { studentStream: form.studentStream.trim(), studentCollege: form.studentCollege.trim() },
+      otp: otpVerified ? form.otp : undefined,
+      ...(manual ? {
+        studentName: form.studentName.trim(), studentEmail: form.studentEmail.trim(),
+        studentCustomId: form.studentCustomId.trim(), institutionName: form.studentCollege.trim(),
+        courseTitle: isTraining ? form.courseTitle.trim() : undefined,
+      } : { studentId: form.studentId, courseId: isTraining ? form.courseId : undefined, allowAdditional }),
     };
-
-    if (entryMode === 'select') {
-      if (!form.studentId || !form.courseId) {
-        setError('Please select both a student and a course.');
-        return;
-      }
-      payload.studentId = form.studentId;
-      payload.courseId = form.courseId;
-    } else {
-      if (!form.studentName.trim() || !form.studentEmail.trim() || !form.courseTitle.trim()) {
-        setError('Please enter Student Name, Student Email, and Course / Program Title.');
-        return;
-      }
-      payload.studentName = form.studentName.trim();
-      payload.studentEmail = form.studentEmail.trim();
-      payload.studentCustomId = form.studentCustomId.trim();
-      payload.courseTitle = form.courseTitle.trim();
-    }
 
     setSubmitting(true);
     try {
-      const res = await apiRequest('/certificates', {
+      const res = await apiRequest(manual ? '/certificates/manual-student' : '/certificates', {
         method: 'POST',
         body: JSON.stringify(payload),
       });
-      setMsg(res.message || 'Certificate issued and shared via email');
+      setMsg(res.message || 'Certificate issued.');
+      setForm((current) => ({ ...current, otp: '' }));
+      setOtpVerified(false);
       setIssuedSuccessModal({
         certificateId: res.certificate?.certificateId,
         certificateNumber: res.certificateNumber || 1,
@@ -283,8 +268,7 @@ export default function HRCertificatesPage() {
       if (res.certificate) {
         triggerLocalPdfDownload(
           res.certificate,
-          entryMode === 'select' ? selectedStudent : { name: form.studentName, otrProfile: { otrNumber: form.studentCustomId } },
-          entryMode === 'select' ? selectedCourse : { title: form.courseTitle }
+          entryMode === 'select' ? selectedStudent : { name: form.studentName }
         );
       }
     } catch (err) {
@@ -412,55 +396,34 @@ export default function HRCertificatesPage() {
     }
   };
 
+  const draftName = entryMode === 'manual' ? form.studentName : (selectedStudent?.otrProfile?.fullName || selectedStudent?.name);
+  const draftCourse = entryMode === 'manual' ? form.courseTitle : selectedCourse?.title;
   const previewData = {
-    certificateId: form.certificateId.trim() || 'BLA-CERT-PREVIEW',
-    studentName:
-      entryMode === 'manual'
-        ? form.studentName || 'Student Name'
-        : selectedStudent?.otrProfile?.fullName || selectedStudent?.name || 'Student Name',
+    ...resolveTemplatePreview(settings?.templateConfigs?.[form.certificateType], {
+      studentName: draftName, courseName: draftCourse, trainingDuration: form.duration, startDate: form.trainingStartDate,
+      endDate: form.trainingEndDate, issueDate: form.issueDate, eventData: form.eventData,
+    }),
+    statusLabel: 'DRAFT',
+    eventData: form.eventData,
+    certificateId: form.certificateId.trim(),
+    studentName: draftName || 'Student name',
     studentStream: form.studentStream,
     studentCollege: form.studentCollege,
-    courseTitle:
-      entryMode === 'manual'
-        ? form.courseTitle || 'Course / Program Title'
-        : selectedCourse?.title || 'Course / Program Title',
+    courseTitle: isTraining ? draftCourse : '',
     certificateType: form.certificateType,
     gradeOrScore: form.gradeOrScore,
     issueDate: form.issueDate,
-    trainingStartDate: form.trainingStartDate,
-    trainingEndDate: form.trainingEndDate,
-    duration: form.duration,
+    trainingStartDate: isTraining ? form.trainingStartDate : null,
+    trainingEndDate: isTraining ? form.trainingEndDate : null,
+    duration: isTraining ? form.duration : '',
   };
 
   return (
     <div className="space-y-6">
-      <style jsx global>{`
-        @media print {
-          @page {
-            size: A4 landscape;
-            margin: 0;
-          }
-          body * {
-            visibility: hidden;
-          }
-          #hr-print-certificate,
-          #hr-print-certificate * {
-            visibility: visible;
-          }
-          #hr-print-certificate {
-            position: fixed;
-            left: 0;
-            top: 0;
-            width: 100vw;
-            height: 100vh;
-          }
-        }
-      `}</style>
-
       {printCert && (
         <div className="fixed -left-[9999px] top-0 w-[1123px] bg-white pointer-events-none">
           <div id="hr-print-certificate-inner">
-            <CertificateTemplate data={printCert} theme={printCert.theme || theme} />
+            <CertificateTemplate {...printCert} />
           </div>
         </div>
       )}
@@ -602,7 +565,7 @@ export default function HRCertificatesPage() {
               <p><strong>Certificate ID:</strong> <span className="font-mono">{issuedSuccessModal.certificateId}</span></p>
               <p><strong>Student:</strong> {issuedSuccessModal.studentName}</p>
               <p><strong>Type:</strong> {String(issuedSuccessModal.certificateType || '').replace(/_/g, ' ')}</p>
-              <p><strong>Course:</strong> {issuedSuccessModal.courseTitle}</p>
+              {issuedSuccessModal.courseTitle && <p><strong>Program:</strong> {issuedSuccessModal.courseTitle}</p>}
               <p><strong>Total Certificates for This Email:</strong> {issuedSuccessModal.totalForEmail}</p>
             </div>
             <div className="flex justify-end">
@@ -640,6 +603,7 @@ export default function HRCertificatesPage() {
         </p>
       </div>
 
+      {loadError && <ErrorState message={loadError} onRetry={() => loadData()} />}
       {msg && <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm font-medium">{msg}</div>}
       {error && <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm font-medium">{error}</div>}
 
@@ -653,14 +617,15 @@ export default function HRCertificatesPage() {
             <div className="inline-flex rounded-lg border border-slate-200 p-0.5 bg-slate-50 text-xs font-semibold">
               <button
                 type="button"
-                onClick={() => setEntryMode('manual')}
+                disabled={!manualModeEnabled}
+                onClick={() => { setEntryMode('manual'); setForm((current) => ({ ...current, otp: '' })); setOtpVerified(false); }}
                 className={`px-2.5 py-1 rounded-md transition ${entryMode === 'manual' ? 'bg-[#0071BC] text-white' : 'text-slate-600'}`}
               >
                 Manual Entry
               </button>
               <button
                 type="button"
-                onClick={() => setEntryMode('select')}
+                onClick={() => { setEntryMode('select'); setForm((current) => ({ ...current, otp: '' })); setOtpVerified(false); }}
                 className={`px-2.5 py-1 rounded-md transition ${entryMode === 'select' ? 'bg-[#0071BC] text-white' : 'text-slate-600'}`}
               >
                 Select Existing
@@ -686,11 +651,13 @@ export default function HRCertificatesPage() {
                   required
                   value={form.studentId}
                   onChange={(e) => {
+                    setOtpVerified(false);
                     const sid = e.target.value;
                     const found = students.find((s) => s._id === sid);
                     setForm({
                       ...form,
                       studentId: sid,
+                      otp: '',
                       studentStream: found?.otrProfile?.stream || found?.otrProfile?.course || '',
                       studentCollege: found?.otrProfile?.collegeName || found?.otrProfile?.institutionName || '',
                     });
@@ -729,7 +696,7 @@ export default function HRCertificatesPage() {
                 </div>
               </div>
 
-              <div>
+              {isTraining && <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">Course / Program</label>
                 <select
                   required
@@ -744,7 +711,7 @@ export default function HRCertificatesPage() {
                     </option>
                   ))}
                 </select>
-              </div>
+              </div>}
             </>
           ) : (
             <div className="space-y-3">
@@ -767,7 +734,7 @@ export default function HRCertificatesPage() {
                     type="email"
                     placeholder="student@example.com"
                     value={form.studentEmail}
-                    onChange={(e) => setForm({ ...form, studentEmail: e.target.value })}
+                    onChange={(e) => { setForm({ ...form, studentEmail: e.target.value, otp: "" }); setOtpVerified(false); }}
                     className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm"
                   />
                 </div>
@@ -804,7 +771,7 @@ export default function HRCertificatesPage() {
                   />
                 </div>
               </div>
-              <div>
+              {isTraining && <div>
                 <label className="block text-xs font-semibold text-slate-600 mb-1">Course / Program Title *</label>
                 <input
                   required
@@ -814,7 +781,7 @@ export default function HRCertificatesPage() {
                   onChange={(e) => setForm({ ...form, courseTitle: e.target.value })}
                   className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm"
                 />
-              </div>
+              </div>}
             </div>
           )}
 
@@ -833,18 +800,18 @@ export default function HRCertificatesPage() {
               <label className="block text-xs font-semibold text-slate-600 mb-1">Certificate Type</label>
               <select
                 value={form.certificateType}
-                onChange={(e) => setForm({ ...form, certificateType: e.target.value })}
+                onChange={(e) => setForm({ ...form, certificateType: e.target.value, eventData: {}, gradeOrScore: '' })}
                 className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm"
               >
-                {CERTIFICATE_TYPES.map((t) => (
-                  <option key={t.value} value={t.value}>{t.label}</option>
+                {CERTIFICATE_TYPES.map(([value, label]) => (
+                  <option key={value} value={value}>{label}</option>
                 ))}
               </select>
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <div>
+            {graded && <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">Grade / Score</label>
               <input
                 type="text"
@@ -852,40 +819,44 @@ export default function HRCertificatesPage() {
                 onChange={(e) => setForm({ ...form, gradeOrScore: e.target.value })}
                 className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm"
               />
-            </div>
-            <div>
+            </div>}
+            {isTraining && <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">Duration</label>
               <input
+                required
                 type="text"
                 placeholder="e.g. 6 Weeks / 45 Days"
                 value={form.duration}
                 onChange={(e) => setForm({ ...form, duration: e.target.value })}
                 className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm"
               />
-            </div>
+            </div>}
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <div>
+            {isTraining && <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">Training Start Date</label>
               <input
+                required
                 type="date"
                 value={form.trainingStartDate}
                 onChange={(e) => setForm({ ...form, trainingStartDate: e.target.value })}
                 className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm"
               />
-            </div>
-            <div>
+            </div>}
+            {isTraining && <div>
               <label className="block text-xs font-semibold text-slate-600 mb-1">Training End Date</label>
               <input
+                required
                 type="date"
                 value={form.trainingEndDate}
                 onChange={(e) => setForm({ ...form, trainingEndDate: e.target.value })}
                 className="w-full px-3 py-2 rounded-lg border border-slate-200 text-sm"
               />
-            </div>
+            </div>}
           </div>
 
+          <CertificateEventFields certificateType={form.certificateType} value={form.eventData} onChange={(eventData) => setForm((current) => ({ ...current, eventData }))} />
           <div>
             <label className="block text-xs font-semibold text-slate-600 mb-1">Issue Date</label>
             <input
@@ -945,9 +916,16 @@ export default function HRCertificatesPage() {
             </div>
           </div>
 
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" disabled={otpSending || loading || submitting}
+              onClick={handleSendOtp} className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-[#0071BC] disabled:opacity-60">
+              {otpSending ? 'Sending code...' : otpVerified ? 'Resend student OTP' : 'Verify email by OTP (optional)'}
+            </button>
+            {otpVerified && <span role="status" className="text-xs font-medium text-emerald-700">Student email verified</span>}
+          </div>
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || loading || Boolean(loadError)}
             className="w-full py-2.5 rounded-xl bg-[#0071BC] hover:bg-[#005a96] disabled:opacity-50 text-white font-bold text-sm transition"
           >
             {submitting ? 'Issuing Certificate...' : 'Submit & Issue Certificate'}
@@ -1045,7 +1023,7 @@ export default function HRCertificatesPage() {
                       >
                         <Eye className="w-3.5 h-3.5" /> View
                       </button>
-                      {!cert.isDeleted && (
+                      {!cert.isDeleted && !cert.issuedContentSnapshot && cert.sourceType !== "MANUAL_STUDENT_CERTIFICATE" && (
                         <button
                           type="button"
                           onClick={() => openEditModal(cert)}
@@ -1057,7 +1035,8 @@ export default function HRCertificatesPage() {
                       )}
                       <button
                         type="button"
-                        onClick={() => triggerLocalPdfDownload(cert, cert.user, cert.course)}
+                        disabled={cert.isDeleted || cert.isRevoked || Boolean(printPdfJob)}
+                        onClick={() => triggerLocalPdfDownload(cert, cert.user)}
                         className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700"
                         title="Download PDF"
                       >
@@ -1092,48 +1071,7 @@ export default function HRCertificatesPage() {
         )}
       </div>
 
-      {/* View Certificate Modal */}
-      {viewCert && (
-        <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-4xl w-full p-5 shadow-2xl space-y-4">
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-[#2E3192]">
-                Certificate Preview — {viewCert.certificateId}
-              </h3>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => triggerLocalPdfDownload(viewCert, viewCert.user, viewCert.course)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[#0071BC] text-white text-xs font-bold"
-                >
-                  <Download className="w-3.5 h-3.5" /> Download PDF
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setViewCert(null)}
-                  className="px-3 py-1.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600"
-                >
-                  Close
-                </button>
-              </div>
-            </div>
-            <ScaledCertificatePreview
-              theme={viewCert.themeConfig || {}}
-              data={{
-                ...(viewCert.templateConfig || {}),
-                certificateId: viewCert.certificateId,
-                studentName: viewCert.studentName,
-                courseTitle: viewCert.course?.title || viewCert.courseTitle || 'Training Program',
-                certificateType: viewCert.certificateType,
-                trainingStartDate: viewCert.trainingStartDate,
-                trainingEndDate: viewCert.trainingEndDate,
-                duration: viewCert.duration,
-                issueDate: viewCert.issueDate,
-              }}
-            />
-          </div>
-        </div>
-      )}
+      {viewCert && <CertificatePreviewDialog key={viewCert.certificateId} certificate={viewCert} onClose={() => setViewCert(null)} />}
 
       {/* Edit Certificate Modal */}
       {editCert && (
@@ -1198,8 +1136,8 @@ export default function HRCertificatesPage() {
                     onChange={(e) => setEditForm({ ...editForm, certificateType: e.target.value })}
                     className="w-full px-2 py-2 rounded-lg border border-slate-200 text-xs"
                   >
-                    {CERTIFICATE_TYPES.map((t) => (
-                      <option key={t.value} value={t.value}>{t.label}</option>
+                    {CERTIFICATE_TYPES.map(([value, label]) => (
+                      <option key={value} value={value}>{label}</option>
                     ))}
                   </select>
                 </div>

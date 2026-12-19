@@ -1,8 +1,10 @@
 'use client';
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { RefreshCw, Send, Clock, CheckCircle2, AlertCircle } from 'lucide-react';
 import { apiRequest } from '../../../lib/api';
+import { EmptyState, ErrorState } from '../../../components/shared/StateFeedback';
 
 // Auto-dismiss toast after 5 seconds
 function useToast() {
@@ -22,10 +24,12 @@ export default function StudentAssignmentsPage() {
   // Per-assignment answer state: { [assignmentId]: { text: '', busy: false } }
   const [answers, setAnswers] = useState({});
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [toast, showToast] = useToast();
 
   const loadData = useCallback(async () => {
     setLoading(true);
+    setLoadError('');
     try {
       const [aRes, sRes] = await Promise.all([
         apiRequest('/assignments'),
@@ -34,11 +38,11 @@ export default function StudentAssignmentsPage() {
       setAssignments(aRes?.items || []);
       setSubmissions(sRes?.items || []);
     } catch (err) {
-      showToast('error', err?.message || 'Failed to load assignments.');
+      setLoadError(err?.message || 'Failed to load assignments.');
     } finally {
       setLoading(false);
     }
-  }, [showToast]);
+  }, []);
 
   useEffect(() => { loadData(); }, [loadData]);
 
@@ -82,14 +86,10 @@ export default function StudentAssignmentsPage() {
     try {
       const fd = new FormData();
       fd.append('textAnswer', textAnswer);
-      const base = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
-      const r = await fetch(`${base}/assignments/${assignmentId}/submit`, {
+      await apiRequest(`/assignments/${assignmentId}/submit`, {
         method: 'POST',
-        credentials: 'include',
         body: fd,
       });
-      const j = await r.json();
-      if (!r.ok) throw new Error(j.message || 'Submission failed.');
       showToast('success', 'Assignment submitted successfully.');
       // Clear the answer input after successful submission
       setAnswers((prev) => ({ ...prev, [assignmentId]: { text: '', busy: false } }));
@@ -147,10 +147,10 @@ export default function StudentAssignmentsPage() {
             <div key={i} className="h-24 rounded-lg bg-slate-100 animate-pulse" />
           ))}
         </div>
+      ) : loadError ? (
+        <ErrorState title="Couldn't load assignments" message={loadError} onRetry={loadData} />
       ) : assignments.length === 0 ? (
-        <p className="rounded-xl border bg-white p-6 text-sm text-slate-500">
-          No assignments available for your batch yet.
-        </p>
+        <EmptyState title="No assignments available yet" description="Assignments appear after your trainer publishes them for your batch. If you recently enrolled, check your batch assignment." action={<Link href="/student/batches" className="text-sm font-semibold text-[#0071BC] underline">Check my batches</Link>} />
       ) : (
         <div className="space-y-4">
           {assignments.map((a) => {

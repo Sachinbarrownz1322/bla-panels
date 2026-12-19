@@ -1,19 +1,22 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Layers, ClipboardCheck, Award, BadgeCheck, BarChart3, ArrowRight } from 'lucide-react';
 import { apiRequest } from '../../lib/api';
+import { ErrorState } from '../../components/shared/StateFeedback';
 
 export default function StudentDashboardPage() {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
 
-  useEffect(() => {
-    apiRequest('/student/dashboard')
+  const loadDashboard = useCallback(() => {
+    setError('');
+    return apiRequest('/student/dashboard')
       .then((res) => setData(res))
       .catch((err) => setError(err.message));
   }, []);
+  useEffect(() => { loadDashboard(); }, [loadDashboard]);
 
   const otr = data?.otrProfile;
   const stats = data?.stats;
@@ -35,7 +38,7 @@ export default function StudentDashboardPage() {
         )}
       </div>
 
-      {error && <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs">{error}</div>}
+      {error && <ErrorState title="Couldn't load your dashboard" message={error} onRetry={loadDashboard} />}
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         <div className="bg-indigo-100/80 backdrop-blur-sm p-5 rounded-2xl shadow-[0_4px_18px_rgba(46,49,146,0.08)] flex items-start justify-between">
@@ -96,8 +99,8 @@ export default function StudentDashboardPage() {
 
       <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
         <h2 className="text-sm font-bold text-[#2E3192] mb-3">Enrolled Courses &amp; Batches</h2>
-        {batches.length === 0 ? (
-          <p className="text-xs text-slate-500">You are not enrolled in a batch yet.</p>
+        {error ? null : !data ? <p className="text-xs text-slate-500">Loading your batches...</p> : batches.length === 0 ? (
+          <p className="text-xs text-slate-500">You have no assigned batches. If you have enrolled, <Link href="/student/support" className="font-semibold text-[#0071BC] underline">contact support</Link> with your OTR number so the team can check your enrollment.</p>
         ) : (
           <div className="space-y-2.5">
             {batches.map((b) => (

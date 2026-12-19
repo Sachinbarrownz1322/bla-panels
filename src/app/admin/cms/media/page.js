@@ -1,5 +1,6 @@
 'use client';
 
+import { EmptyState, ErrorState } from '../../../../components/shared/StateFeedback';
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { ArrowLeft, Upload, RefreshCw, Trash2, Search } from 'lucide-react';
@@ -10,6 +11,7 @@ export default function CmsMediaLibraryPage() {
   const [items, setItems] = useState([]);
   const [search, setSearch] = useState('');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [busy, setBusy] = useState(false);
   const [sizePreset, setSizePreset] = useState('ANY');
 
@@ -28,11 +30,12 @@ export default function CmsMediaLibraryPage() {
 
   const load = async (q = search) => {
     setLoading(true);
+    setLoadError('');
     try {
       const res = await apiRequest(`/cms/media?search=${encodeURIComponent(q)}`);
       setItems(res.items || []);
     } catch (err) {
-      setError(err.message);
+      setLoadError(err.message || 'Please try again.');
     } finally {
       setLoading(false);
     }
@@ -168,10 +171,10 @@ export default function CmsMediaLibraryPage() {
         <div className="py-10 flex justify-center">
           <BrandLoader size="md" label="Loading media library..." />
         </div>
+      ) : loadError ? (
+        <ErrorState title="Unable to load this list" message={loadError} onRetry={() => load()} />
       ) : items.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-xs text-slate-500">
-          No media assets uploaded yet.
-        </div>
+        <EmptyState title="No media assets to display" description={search.trim() ? 'No uploaded files match this search. Clear the search and select Filter.' : 'Select Upload Media to add a photo, logo or document for use in the CMS.'} />
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
           {items.map((item) => (

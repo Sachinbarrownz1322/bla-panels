@@ -26,6 +26,8 @@ export default function TrainerAttendancePage() {
       if (list[0]?._id) {
         setSelectedBatch((prev) => prev || list[0]._id);
       } else {
+        setSelectedBatch('');
+        setStudents([]);
         setLoading(false);
       }
     } catch (err) {
@@ -38,9 +40,11 @@ export default function TrainerAttendancePage() {
     if (!batchId) return;
     setLoading(true);
     setError('');
+    setStudents([]);
+    setStatuses({});
     try {
       const res = await apiRequest(`/trainer/batches/${batchId}/students`);
-      const list = res.students || [];
+      const list = (res.students || []).filter((entry) => entry.student?._id);
       setStudents(list);
       const init = {};
       for (const s of list) {
@@ -113,7 +117,8 @@ export default function TrainerAttendancePage() {
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="bg-white p-4 rounded-xl border border-slate-200 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-          <select value={selectedBatch} onChange={(e) => setSelectedBatch(e.target.value)} className="px-3 py-2 rounded-lg border border-slate-200">
+          <select value={selectedBatch} disabled={loading || saving || batches.length === 0} onChange={(e) => setSelectedBatch(e.target.value)} className="px-3 py-2 rounded-lg border border-slate-200">
+            {batches.length === 0 && <option value="">{loading ? 'Loading batches...' : 'No batches available'}</option>}
             {batches.map((b) => <option key={b._id} value={b._id}>{b.code} — {b.name}</option>)}
           </select>
           <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="px-3 py-2 rounded-lg border border-slate-200" />
@@ -131,10 +136,11 @@ export default function TrainerAttendancePage() {
               <div key={i} className="h-12 rounded-lg bg-slate-100 animate-pulse" />
             ))}
           </div>
-        ) : students.length === 0 ? (
+        ) : error && students.length === 0 ? null : students.length === 0 ? (
           <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-10 text-center space-y-2">
             <ClipboardCheck className="w-8 h-8 text-slate-300 mx-auto" />
-            <p className="text-sm font-semibold text-slate-700">No students enrolled in this batch</p>
+            <p className="text-sm font-semibold text-slate-700">{selectedBatch ? 'No students enrolled in this batch' : 'No assigned batches'}</p>
+            <p className="text-xs text-slate-500">{selectedBatch ? 'Ask an admin to enroll students in this batch using their OTR numbers.' : 'Ask an admin to assign you to a batch before marking attendance.'}</p>
           </div>
         ) : (
           <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">

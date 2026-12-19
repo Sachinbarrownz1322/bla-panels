@@ -1,5 +1,6 @@
 'use client';
 
+import { EmptyState, ErrorState } from '../../../../components/shared/StateFeedback';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -45,6 +46,7 @@ function slugify(text) {
 export default function AdminCmsJobsPage() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [error, setError] = useState('');
   const [toast, setToast] = useState({ type: '', message: '' });
 
@@ -64,12 +66,13 @@ export default function AdminCmsJobsPage() {
 
   const loadJobs = useCallback(async () => {
     setLoading(true);
+    setLoadError('');
     setError('');
     try {
       const res = await apiRequest('/cms/jobs?limit=200');
       setItems(res?.items || []);
     } catch (err) {
-      setError(err.message || 'Failed to load CMS jobs.');
+      setLoadError(err.message || 'Please try again.');
     } finally {
       setLoading(false);
     }
@@ -388,8 +391,10 @@ export default function AdminCmsJobsPage() {
 
           {loading ? (
             <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-xs text-slate-500">Loading jobs...</div>
+          ) : loadError ? (
+            <ErrorState title="Unable to load this list" message={loadError} onRetry={() => loadJobs()} />
           ) : filtered.length === 0 ? (
-            <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-xs text-slate-500">No jobs found.</div>
+            <EmptyState title="No jobs to display" description={items.length ? 'No jobs match your filters. Clear your search or choose All statuses and departments.' : 'Select Create Job and publish it when applications are ready to open.'} />
           ) : (
             <div className="bg-white rounded-2xl border border-slate-200 overflow-x-auto">
               <table className="w-full text-left text-xs">

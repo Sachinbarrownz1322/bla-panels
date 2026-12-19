@@ -1,12 +1,12 @@
-'use client';
+﻿'use client';
 
-import React, { useEffect, useState } from 'react';
-import { BadgeCheck, ExternalLink, ShieldCheck, Download, Eye, X, Share2, Copy } from 'lucide-react';
-import html2canvas from 'html2canvas';
-import { apiRequest, WEBSITE_BASE_URL } from '../../../lib/api';
-import BrandLoader from '../../../components/shared/BrandLoader';
-import CertificateTemplate, { ScaledCertificatePreview } from '../../../components/certificates/CertificateTemplate';
-import { buildCertificateFilename } from '../../../lib/certificatePdf';
+import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { ExternalLink, Eye, ShieldCheck } from 'lucide-react';
+import { apiRequest } from '../../../lib/api';
+import { EmptyState, ErrorState, LoadingState } from '../../../components/shared/StateFeedback';
+import CertificatePreviewDialog from '../../../components/certificates/CertificatePreviewDialog';
+import { certificatePresentation } from '../../../lib/certificatePresentation';
 
 export default function StudentCertificatesPage() {
   const [certificates, setCertificates] = useState([]);
@@ -14,240 +14,73 @@ export default function StudentCertificatesPage() {
   const [error, setError] = useState('');
   const [previewCert, setPreviewCert] = useState(null);
 
-  useEffect(() => {
-    apiRequest('/certificates')
-      .then((res) => setCertificates(res.certificates || []))
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const data = await apiRequest('/certificates');
+      setCertificates(data.certificates || []);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  return (
-    <div className="p-6 space-y-6">
-      <style jsx global>{`
-        @media print {
-          @page {
-            size: A4 landscape;
-            margin: 0;
-          }
-          body * {
-            visibility: hidden;
-          }
-          #bla-student-cert-print,
-          #bla-student-cert-print * {
-            visibility: visible;
-          }
-          #bla-student-cert-print {
-            position: fixed;
-            inset: 0;
-            width: 100vw;
-            height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            background: white;
-          }
-        }
-      `}</style>
+  useEffect(() => { load(); }, [load]);
 
-      <div className="print:hidden">
-        <h1 className="text-xl font-bold text-[#2E3192]">My Official Certificates</h1>
-        <p className="text-xs text-slate-500">
-          Verified credentials issued by Barrownz Learning Academy. Preview, download PNG image, or share your verification link.
-        </p>
+  return (
+    <div className="space-y-6 p-6">
+      <div>
+        <h1 className="text-xl font-bold text-[#2E3192]">My Certificates</h1>
+        <p className="text-sm text-slate-600">Open an issued certificate to download its PDF or copy its verification link.</p>
       </div>
 
-      {error && (
-        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium print:hidden">
-          {error}
-        </div>
-      )}
-
-      {loading ? (
-        <div className="py-10 flex justify-center print:hidden">
-          <BrandLoader size="md" label="Loading your certificates..." />
-        </div>
+      {loading ? <LoadingState message="Loading your certificates..." /> : error ? (
+        <ErrorState title="Could not load your certificates" message={error} onRetry={load} />
       ) : certificates.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center space-y-2 print:hidden">
-          <BadgeCheck className="w-8 h-8 text-slate-300 mx-auto" />
-          <p className="text-sm font-semibold text-slate-700">No certificates issued yet</p>
-          <p className="text-xs text-slate-500">
-            Completed courses and passed assessments will unlock certificates here.
-          </p>
-        </div>
+        <EmptyState title="No certificates issued yet"
+          description="Your certificates appear here when the academy issues them. If you expected one, contact support with your course or assessment name."
+          action={<Link href="/student/support" className="text-sm font-semibold text-[#0071BC] underline">Contact support</Link>} />
       ) : (
-        <div className="grid gap-4 md:grid-cols-2 print:hidden">
-          {certificates.map((c) => (
-            <div
-              key={c._id}
-              className="bg-white rounded-2xl border-2 border-[#2E3192]/20 p-6 shadow-sm space-y-4"
-            >
-              <div className="flex items-start justify-between gap-2">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-10 h-10 rounded-xl bg-sky-50 text-[#0071BC] flex items-center justify-center">
-                    <ShieldCheck className="w-5 h-5" />
-                  </div>
-                  <div>
-                    <p className="font-mono text-xs font-bold text-[#0071BC]">{c.certificateId}</p>
-                    <p className="text-[11px] text-slate-500">{c.certificateType}</p>
-                  </div>
+        <div className="grid gap-4 md:grid-cols-2">
+          {certificates.map((certificate) => {
+            const { data } = certificatePresentation(certificate);
+            const event = data.eventData;
+            const title = data.courseTitle || event.assessmentName || event.workshopName || event.seminarName || event.eventTopic || event.eventName;
+            const type = String(data.certificateType || '').replaceAll('_', ' ');
+            return (
+              <article key={certificate._id} className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0 font-mono text-xs font-bold text-[#0071BC] break-all">{certificate.certificateId}</div>
+                  <span className={certificate.isRevoked ? 'rounded-full bg-rose-50 px-2.5 py-1 text-xs font-semibold text-rose-700' : 'rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-700'}>
+                    {certificate.isRevoked ? 'Revoked' : 'Issued'}
+                  </span>
                 </div>
-                {c.isRevoked ? (
-                  <span className="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-[10px] font-bold">
-                    REVOKED
-                  </span>
-                ) : (
-                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold">
-                    VERIFIED
-                  </span>
-                )}
-              </div>
-
-              <div>
-                <h3 className="text-base font-bold text-[#2E3192]">{c.course?.title || c.courseTitle || 'Training Program'}</h3>
-                <p className="text-xs text-slate-600 mt-0.5">
-                  Awarded to <strong>{c.studentName}</strong> • Grade: <strong>{c.gradeOrScore}</strong>
-                </p>
-                <p className="text-[11px] text-slate-400 mt-1">
-                  Issued on{' '}
-                  {new Date(c.issueDate).toLocaleDateString('en-IN', {
-                    day: '2-digit',
-                    month: 'short',
-                    year: 'numeric',
-                  })}
-                </p>
-              </div>
-
-              <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => setPreviewCert(c)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#0071BC] hover:bg-[#005a96] text-white text-xs font-semibold transition cursor-pointer"
-                >
-                  <Eye className="w-3.5 h-3.5" />
-                  Preview / Download PNG
-                </button>
-                <a
-                  href={`${WEBSITE_BASE_URL}/Home/VerifyCertificate?id=${encodeURIComponent(c.certificateId)}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#2E3192] hover:bg-[#0071BC] text-white text-xs font-semibold transition"
-                >
-                  <ExternalLink className="w-3.5 h-3.5" />
-                  Verify
-                </a>
-              </div>
-            </div>
-          ))}
+                <div>
+                  <div className="text-xs font-semibold text-slate-500">{type}</div>
+                  {title && <h2 className="mt-1 text-base font-bold text-[#2E3192]">{title}</h2>}
+                  <p className="mt-1 text-sm text-slate-600">{data.studentName}</p>
+                  {data.issueDate && <p className="mt-1 text-xs text-slate-500">Issued {new Date(data.issueDate).toLocaleDateString('en-IN', { dateStyle: 'medium', timeZone: 'Asia/Kolkata' })}</p>}
+                </div>
+                <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3">
+                  {certificate.isRevoked ? (
+                    <p className="text-xs text-slate-600">Contact the academy if you need a correction or replacement.</p>
+                  ) : (
+                    <button type="button" onClick={() => setPreviewCert(certificate)} className="inline-flex items-center gap-1.5 rounded-xl bg-[#0071BC] px-3.5 py-2 text-xs font-semibold text-white">
+                      <Eye className="h-4 w-4" /> Preview / Download PDF
+                    </button>
+                  )}
+                  <a href={data.verificationUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-xl border px-3.5 py-2 text-xs font-semibold text-[#2E3192]">
+                    {certificate.isRevoked ? <ExternalLink className="h-4 w-4" /> : <ShieldCheck className="h-4 w-4" />} Verify
+                  </a>
+                </div>
+              </article>
+            );
+          })}
         </div>
       )}
-
-      {previewCert && (
-        <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl max-w-5xl w-full p-5 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between print:hidden">
-              <h3 className="text-sm font-bold text-[#2E3192]">
-                My Certificate — {previewCert.certificateId}
-              </h3>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={async () => {
-                    const el = document.getElementById('bla-student-cert-print');
-                    if (!el) return;
-                    try {
-                      const canvas = await html2canvas(el, { scale: 2, useCORS: true });
-                      const link = document.createElement('a');
-                      link.download = `${buildCertificateFilename(previewCert, previewCert.user).replace(/\.(pdf|png)$/i, '')}.png`;
-                      link.href = canvas.toDataURL('image/png');
-                      link.click();
-                    } catch (err) {
-                      setError(err.message || 'Failed to download certificate image');
-                    }
-                  }}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2E3192] text-white text-xs font-bold cursor-pointer"
-                >
-                  <Download className="w-4 h-4" />
-                  Download PNG
-                </button>
-                <a
-                  href={`https://www.linkedin.com/sharing/share-offsite/?url=${encodeURIComponent(
-                    `${typeof window !== 'undefined' ? window.location.origin : ''}/verify/${previewCert.certificateId}`
-                  )}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#0A66C2] text-white text-xs font-bold hover:bg-[#004182]"
-                >
-                  <Share2 className="w-3.5 h-3.5" />
-                  LinkedIn
-                </a>
-                <a
-                  href={`https://wa.me/?text=${encodeURIComponent(
-                    `Verify my Barrownz Learning Academy certificate: ${typeof window !== 'undefined' ? window.location.origin : ''}/verify/${previewCert.certificateId}`
-                  )}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#25D366] text-white text-xs font-bold hover:bg-[#1da851]"
-                >
-                  <Share2 className="w-3.5 h-3.5" />
-                  WhatsApp
-                </a>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const url = `${window.location.origin}/verify/${previewCert.certificateId}`;
-                    navigator.clipboard?.writeText(url);
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 text-slate-700 text-xs font-bold hover:bg-slate-50 cursor-pointer"
-                >
-                  <Copy className="w-3.5 h-3.5" />
-                  Copy Link
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPreviewCert(null)}
-                  className="p-2 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-            <ScaledCertificatePreview
-              theme={previewCert.themeConfig || {}}
-              data={{
-                ...(previewCert.templateConfig || {}),
-                certificateId: previewCert.certificateId,
-                studentName: previewCert.studentName,
-                courseTitle: previewCert.course?.title || previewCert.courseTitle || 'Training Program',
-                certificateType: previewCert.certificateType,
-                trainingStartDate: previewCert.trainingStartDate,
-                trainingEndDate: previewCert.trainingEndDate,
-                duration: previewCert.duration,
-                issueDate: previewCert.issueDate,
-                verificationUrl: previewCert.verificationUrl,
-              }}
-            />
-            <div className="fixed -left-[9999px] top-0 w-[1123px] h-[794px] bg-white pointer-events-none">
-              <div id="bla-student-cert-print">
-                <CertificateTemplate
-                  theme={previewCert.themeConfig || {}}
-                  data={{
-                    ...(previewCert.templateConfig || {}),
-                    certificateId: previewCert.certificateId,
-                    studentName: previewCert.studentName,
-                    courseTitle: previewCert.course?.title || previewCert.courseTitle || 'Training Program',
-                    certificateType: previewCert.certificateType,
-                    trainingStartDate: previewCert.trainingStartDate,
-                    trainingEndDate: previewCert.trainingEndDate,
-                    duration: previewCert.duration,
-                    issueDate: previewCert.issueDate,
-                    verificationUrl: previewCert.verificationUrl,
-                  }}
-                />
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {previewCert && <CertificatePreviewDialog key={previewCert.certificateId} certificate={previewCert} studentActions onClose={() => setPreviewCert(null)} />}
     </div>
   );
 }

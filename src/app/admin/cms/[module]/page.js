@@ -1,5 +1,6 @@
 'use client';
 
+import { EmptyState, ErrorState } from '../../../../components/shared/StateFeedback';
 import React, { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
@@ -200,6 +201,7 @@ export default function CmsModuleEditorPage() {
   const [orderBy, setOrderBy] = useState('ORDER_ASC');
   const [showTrash, setShowTrash] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [msg, setMsg] = useState('');
   const [deleteConfirmId, setDeleteConfirmId] = useState(null);
   const [error, setError] = useState('');
@@ -212,6 +214,7 @@ export default function CmsModuleEditorPage() {
   const load = async () => {
     if (!cfg) return;
     setLoading(true);
+    setLoadError('');
     try {
       const qs = new URLSearchParams();
       if (search) qs.set('search', search);
@@ -224,7 +227,7 @@ export default function CmsModuleEditorPage() {
       setMe(meRes.user);
       setItems(listRes.items || []);
     } catch (err) {
-      setError(err.message);
+      setLoadError(err.message || 'Please try again.');
     } finally {
       setLoading(false);
     }
@@ -418,10 +421,10 @@ export default function CmsModuleEditorPage() {
         <div className="py-10 flex justify-center">
           <BrandLoader size="md" label="Loading items..." />
         </div>
+      ) : loadError ? (
+        <ErrorState title="Unable to load this list" message={loadError} onRetry={() => load()} />
       ) : items.length === 0 ? (
-        <div className="bg-white rounded-2xl border border-slate-200 p-10 text-center text-xs text-slate-500">
-          No CMS items found in this module yet. Click &quot;Add New Item&quot; to create one.
-        </div>
+        <EmptyState title="No items to display" description={showTrash ? 'Trash is empty for the selected filters.' : search.trim() || statusFilter !== 'ALL' ? 'No items match your search or status. Clear the search or choose All Statuses.' : 'Select Add New Item, save your content, then publish it when it is ready for the website.'} />
       ) : (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
           {[...items]

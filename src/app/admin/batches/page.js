@@ -1,8 +1,10 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
 import { Layers, Users, CheckCircle2, Search, Plus, UserPlus, UserMinus, X, Trash2 } from 'lucide-react';
 import { apiRequest } from '../../../lib/api';
+import { EmptyState, ErrorState, LoadingState } from '../../../components/shared/StateFeedback';
 
 export default function AdminBatchesPage() {
   const [batches, setBatches] = useState([]);
@@ -32,6 +34,8 @@ export default function AdminBatchesPage() {
   const [form, setForm] = useState({ code: '', name: '', course: '', trainer: '', startDate: '', endDate: '' });
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   const buildBatchCode = (batchName, courseId, dateStr) => {
     const raw = (batchName || '').trim().toUpperCase();
@@ -51,7 +55,9 @@ export default function AdminBatchesPage() {
     return `BLA-${mon}-${subj}`;
   };
 
-  const loadAll = async () => {
+  const loadAll = useCallback(async () => {
+    setLoading(true);
+    setLoadError('');
     try {
       const [b, c, u, s] = await Promise.all([
         apiRequest('/batches'),
@@ -61,19 +67,24 @@ export default function AdminBatchesPage() {
       ]);
       setBatches(b.batches || []);
       setCourses(c.courses || []);
-      setTrainers(u.users || []);
+      setTrainers((u.users || []).filter((trainer) => trainer.isActive !== false));
       setAllStudents(s.users || []);
     } catch (err) {
-      setError(err.message);
+      setLoadError(err.message);
+    } finally {
+      setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadAll();
-  }, []);
+  }, [loadAll]);
+
+  const needsBatchSetup = courses.length === 0 || trainers.length === 0;
 
   const handleCreateBatch = async (e) => {
     e.preventDefault();
+    if (loading || loadError || needsBatchSetup) return;
     setError('');
     setMsg('');
     try {
@@ -172,6 +183,18 @@ export default function AdminBatchesPage() {
       {msg && <div className="p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs">{msg}</div>}
 
       {/* Create Batch Form with Clear Labels */}
+      {loading ? <LoadingState message="Loading batches and setup options..." /> : loadError ? (
+        <ErrorState title="Couldn't load batches and setup options" message={loadError} onRetry={loadAll} />
+      ) : needsBatchSetup ? (
+        <EmptyState
+          title="Set up a course and trainer before creating a batch"
+          description="Each batch needs an LMS course and an active trainer account."
+          action={<div className="flex justify-center gap-4 text-sm font-semibold text-[#0071BC]">
+            {courses.length === 0 && <Link className="underline" href="/admin/courses">Add an LMS course</Link>}
+            {trainers.length === 0 && <Link className="underline" href="/admin/users">Set up a trainer account</Link>}
+          </div>}
+        />
+      ) : (
       <form onSubmit={handleCreateBatch} className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm space-y-4 text-xs">
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div>
@@ -272,6 +295,7 @@ export default function AdminBatchesPage() {
           </button>
         </div>
       </form>
+      )}
 
       {/* Search & Status Filter */}
       <div className="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between bg-white p-3.5 rounded-xl border border-slate-200 shadow-sm text-xs">
@@ -302,10 +326,11 @@ export default function AdminBatchesPage() {
       </div>
 
       <div className="space-y-3">
-        {filteredBatches.length === 0 ? (
-          <div className="bg-white p-6 rounded-xl border border-slate-200 text-center text-xs text-slate-500">
-            No batches found.
-          </div>
+        {loading || loadError ? null : filteredBatches.length === 0 ? (
+          <EmptyState
+            title={batches.length ? 'No batches match your filters' : 'No batches yet'}
+            description={batches.length ? 'Clear your search or choose All statuses.' : needsBatchSetup ? 'Use the setup links above to add the missing information.' : 'Create a batch above, then add students using their OTR numbers.'}
+          />
         ) : (
           filteredBatches.map((b) => {
             const ended = isBatchEnded(b);

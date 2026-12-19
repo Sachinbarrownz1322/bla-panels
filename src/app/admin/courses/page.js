@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { BookOpen, CheckCircle2, Tag, Search, Plus, Pencil, Trash2, X } from 'lucide-react';
 import { apiRequest } from '../../../lib/api';
 
@@ -49,6 +49,8 @@ export default function AdminCoursesPage() {
   });
   const [msg, setMsg] = useState('');
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
 
   const toSlug = (val) =>
     val
@@ -58,15 +60,18 @@ export default function AdminCoursesPage() {
       .replace(/\s+/g, '-')
       .replace(/-+/g, '-');
 
-  const load = () => {
-    apiRequest('/courses')
+  const load = useCallback(() => {
+    setLoading(true);
+    setLoadError('');
+    return apiRequest('/courses')
       .then((res) => setCourses(res.courses || []))
-      .catch((err) => setError(err.message));
-  };
+      .catch((err) => setLoadError(err.message))
+      .finally(() => setLoading(false));
+  }, []);
 
   useEffect(() => {
     load();
-  }, []);
+  }, [load]);
 
   const handleCreate = async (e) => {
     e.preventDefault();
@@ -355,9 +360,18 @@ export default function AdminCoursesPage() {
             </tr>
           </thead>
           <tbody>
-            {filteredCourses.length === 0 ? (
+            {loading || loadError ? (
+              <tr><td colSpan={7} className="p-6 text-center text-slate-500">
+                {loading ? 'Loading LMS courses...' : <>
+                  {loadError}{' '}
+                  <button type="button" onClick={load} className="font-semibold text-[#0071BC] underline">Retry</button>
+                </>}
+              </td></tr>
+            ) : filteredCourses.length === 0 ? (
               <tr>
-                <td colSpan={7} className="p-6 text-center text-slate-500">No courses found.</td>
+                <td colSpan={7} className="p-6 text-center text-slate-500">
+                  {courses.length ? 'No LMS courses match your filters. Clear your search or choose All categories.' : 'Create your first LMS course using the form above. You can then create a batch for that course.'}
+                </td>
               </tr>
             ) : (
               filteredCourses.map((c) => (

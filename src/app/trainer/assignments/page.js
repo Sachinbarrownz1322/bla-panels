@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { RefreshCw, Plus, CheckCircle2, Clock } from 'lucide-react';
 import { apiRequest } from '../../../lib/api';
+import { EmptyState, ErrorState, LoadingState } from '../../../components/shared/StateFeedback';
 
 // Auto-dismiss a toast after 5 seconds
 function useToast() {
@@ -19,6 +20,10 @@ export default function TrainerAssignmentsPage() {
   const [batches, setBatches] = useState([]);
   const [submissions, setSubmissions] = useState([]);
   const [selectedAssignment, setSelectedAssignment] = useState(null); // full assignment object
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const [submissionsLoading, setSubmissionsLoading] = useState(false);
+  const [submissionsError, setSubmissionsError] = useState('');
   const [toast, showToast] = useToast();
 
   // Per-submission evaluation state: { [submissionId]: { marks: '', feedback: '', busy: false } }
@@ -36,6 +41,8 @@ export default function TrainerAssignmentsPage() {
   });
 
   const loadData = useCallback(async () => {
+    setLoading(true);
+    setLoadError('');
     try {
       const [aRes, bRes] = await Promise.all([
         apiRequest('/assignments'),
@@ -43,15 +50,21 @@ export default function TrainerAssignmentsPage() {
       ]);
       setItems(aRes?.items || []);
       setBatches(bRes?.batches || []);
+      setSelectedAssignment((previous) => (aRes?.items || []).find((item) => item._id === previous?._id) || null);
     } catch (err) {
-      showToast('error', err?.message || 'Failed to load assignments.');
+      setLoadError(err?.message || 'Failed to load assignments.');
+    } finally {
+      setLoading(false);
     }
-  }, [showToast]);
+  }, []);
 
   useEffect(() => { loadData(); }, [loadData]);
+  const availableBatches = batches.filter((batch) => batch.course);
 
   const loadSubmissions = useCallback(async (assignment) => {
     setSelectedAssignment(assignment);
+    setSubmissionsLoading(true);
+    setSubmissionsError('');
     setEvalState({});
     try {
       const res = await apiRequest(`/assignments/${assignment._id}/submissions`);
@@ -68,14 +81,16 @@ export default function TrainerAssignmentsPage() {
       }
       setEvalState(initial);
     } catch (err) {
-      showToast('error', err?.message || 'Failed to load submissions.');
+      setSubmissionsError(err?.message || 'Failed to load submissions.');
+    } finally {
+      setSubmissionsLoading(false);
     }
-  }, [showToast]);
+  }, []);
 
   const handleCreate = async (e) => {
     e.preventDefault();
     if (form.busy) return;
-    const batch = batches.find((b) => String(b._id) === String(form.batchId));
+    const batch = availableBatches.find((b) => String(b._id) === String(form.batchId));
     if (!batch) {
       showToast('error', 'Please select a batch.');
       return;
@@ -172,7 +187,8 @@ export default function TrainerAssignmentsPage() {
         <button
           type="button"
           onClick={loadData}
-          className="inline-flex items-center gap-2 rounded-lg border bg-white px-3 py-2 text-sm"
+          disabled={loading || form.busy || submissionsLoading}
+          className="inline-flex items-center gap-2 rounded-lg border bg-white px-3 py-2 text-sm disabled:opacity-60"
         >
           <RefreshCw className="h-4 w-4" /> Refresh
         </button>
@@ -192,6 +208,11 @@ export default function TrainerAssignmentsPage() {
       )}
 
       {/* Create Assignment Form */}
+      {loading ? <LoadingState message="Loading assignments and batches..." /> : loadError ? (
+        <ErrorState title="Couldn't load assignments" message={loadError} onRetry={loadData} />
+      ) : availableBatches.length === 0 ? (
+        <EmptyState title="A batch is required to create assignments" description={batches.length ? 'Ask an admin to link an LMS course to your batch, then refresh this page.' : 'Ask an admin to assign you to a batch, then refresh this page.'} />
+      ) : (
       <form
         onSubmit={handleCreate}
         className="grid grid-cols-1 gap-3 rounded-xl border bg-white p-4 md:grid-cols-2"
@@ -211,7 +232,7 @@ export default function TrainerAssignmentsPage() {
           className="rounded border px-3 py-2 text-sm"
         >
           <option value="">Select Batch</option>
-          {batches.map((b) => (
+          {availableBatches.map((b) => (
             <option key={b._id} value={b._id}>{b.name || b.code}</option>
           ))}
         </select>
@@ -256,15 +277,17 @@ export default function TrainerAssignmentsPage() {
           </button>
         </div>
       </form>
+      )}
 
       {/* Two-column: assignment list + submissions */}
+      {!loading && !loadError && (items.length > 0 || availableBatches.length > 0) && (
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
 
         {/* Assignments list */}
         <div className="rounded-xl border bg-white p-4 space-y-2">
           <h2 className="font-semibold text-slate-900">Assignments</h2>
           {items.length === 0 ? (
-            <p className="text-sm text-slate-500">No assignments yet.</p>
+            <p className="text-sm text-slate-500">Create an assignment above for your batch. Students can see it once it is published.</p>
           ) : (
             items.map((a) => (
               <div
@@ -282,7 +305,8 @@ export default function TrainerAssignmentsPage() {
                 <button
                   type="button"
                   onClick={() => loadSubmissions(a)}
-                  className="text-xs font-semibold text-[#2E3192] underline"
+                  disabled={submissionsLoading || Object.values(evalState).some((evaluation) => evaluation.busy)}
+                  className="text-xs font-semibold text-[#2E3192] underline disabled:opacity-60"
                 >
                   View Submissions
                 </button>
@@ -300,7 +324,11 @@ export default function TrainerAssignmentsPage() {
           </h2>
 
           {!selectedAssignment ? (
-            <p className="text-sm text-slate-500">Select an assignment to view submissions.</p>
+            <p className="text-sm text-slate-500">{items.length ? 'Select an assignment to view submissions.' : 'Student submissions will appear here once an assignment has been published and answered.'}</p>
+          ) : submissionsLoading ? (
+            <LoadingState message="Loading submissions..." />
+          ) : submissionsError ? (
+            <ErrorState title="Couldn't load submissions" message={submissionsError} onRetry={() => loadSubmissions(selectedAssignment)} />
           ) : submissions.length === 0 ? (
             <p className="text-sm text-slate-500">No submissions yet for this assignment.</p>
           ) : (
@@ -407,6 +435,7 @@ export default function TrainerAssignmentsPage() {
           )}
         </div>
       </div>
+      )}
     </div>
   );
 }
